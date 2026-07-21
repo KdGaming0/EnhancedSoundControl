@@ -1,0 +1,13 @@
+{
+  "enhancedsoundcontrol.midnightconfig.title": "Enhanced Sound Control Settings",
+  "enhancedsoundcontrol.midnightconfig.modEnabled": "Mod enabled",
+  "enhancedsoundcontrol.midnightconfig.modEnabled.tooltip": "Master switch for all sound control.",
+  "enhancedsoundcontrol.midnightconfig.liveUpdateRecentList": "Live-update recent list",
+  "enhancedsoundcontrol.midnightconfig.liveUpdateRecentList.tooltip": "When off, the Recent tab stops refreshing (recording continues).",
+  "enhancedsoundcontrol.midnightconfig.stripMinecraftNamespace": "Strip \"minecraft:\" prefix",
+  "enhancedsoundcontrol.midnightconfig.stripMinecraftNamespace.tooltip": "Hide the \"minecraft:\" namespace in sound names.",
+  "enhancedsoundcontrol.midnightconfig.reRollLoopingSounds": "Re-roll looping sounds",
+  "enhancedsoundcontrol.midnightconfig.reRollLoopingSounds.tooltip": "Off: looping sounds roll their frequency check once at start.\nOn: re-queued looping sounds re-roll every cycle.",
+  "enhancedsoundcontrol.midnightconfig.recentListSize": "Recent list size",
+  "enhancedsoundcontrol.midnightconfig.recentListSize.tooltip": "How many recently played sounds the Recent tab keeps."
+}

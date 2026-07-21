@@ -12,7 +12,7 @@
     "sources": "https://codeberg.org/stonecutter/template-fabric"
   },
   "license": "GPL-3.0-only",
-  "icon": "assets/template/icon.png",
+  "icon": "assets/icon.png",
   "environment": "*",
   "entrypoints": {
     "client": [
