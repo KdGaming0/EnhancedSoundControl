@@ -1,5 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui;
 
+import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import net.minecraft.resources.Identifier;
@@ -7,8 +8,17 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** Single source of truth for the screen (UI Lib's Screen State Pattern); survives tab switches. */
+/** Single source of truth for the screen; shared so it survives reopening the menu. */
 public final class SoundControlState {
+
+    private static final SoundControlState INSTANCE = new SoundControlState();
+
+    public static SoundControlState shared() {
+        return INSTANCE;
+    }
+
+    private SoundControlState() {
+    }
 
     public enum Tab {
         RECENT("Recent"),
@@ -26,10 +36,29 @@ public final class SoundControlState {
         }
     }
 
+    /** What the list area is showing: the sound list, the island editor, or the copy sheet. */
+    public enum Sheet {
+        NONE,
+        ISLAND_EDITOR,
+        COPY_PICKER
+    }
+
     private Tab tab = Tab.RECENT;
     private @Nullable Identifier selectedId;
     private String searchQuery = "";
     private String category = SoundNames.CATEGORY_ALL;
+
+    // The island the island-editor sheet is showing, or null when none is
+    // picked yet. Only meaningful while an island sheet is open; cleared when
+    // the sheet closes so nothing sticky leaks into normal (Everywhere) editing.
+    private @Nullable String editorIsland;
+    private Sheet sheet = Sheet.NONE;
+
+    /** Called once per screen open; drops state that must not leak between contexts. */
+    public void onScreenOpened() {
+        sheet = Sheet.NONE;
+        editorIsland = null;
+    }
 
     public Tab getTab() {
         return tab;
@@ -37,6 +66,7 @@ public final class SoundControlState {
 
     public void setTab(Tab tab) {
         this.tab = tab;
+        setSheet(Sheet.NONE);
     }
 
     public @Nullable Identifier getSelectedId() {
@@ -44,7 +74,34 @@ public final class SoundControlState {
     }
 
     public void select(Identifier id) {
+        if (id.equals(this.selectedId)) return;
         this.selectedId = id;
+        setSheet(Sheet.NONE);
+    }
+
+    /** The island the island editor is editing, or null when none is selected yet. */
+    public @Nullable String getEditorIsland() {
+        return editorIsland;
+    }
+
+    public void setEditorIsland(@Nullable String island) {
+        this.editorIsland = island;
+    }
+
+    /** Label for the copy sheet's source scope, e.g. "Everywhere" or "Dwarven Mines". */
+    public String editorIslandLabel() {
+        return editorIsland == null ? "Everywhere" : SkyBlockIslands.displayName(editorIsland);
+    }
+
+    public Sheet getSheet() {
+        return sheet;
+    }
+
+    public void setSheet(Sheet sheet) {
+        this.sheet = sheet;
+        if (sheet == Sheet.NONE) {
+            editorIsland = null;
+        }
     }
 
     public String getSearchQuery() {
@@ -59,7 +116,6 @@ public final class SoundControlState {
         return category;
     }
 
-    /** Cycles the All-tab category filter. */
     public void cycleCategory() {
         int index = SoundNames.CATEGORIES.indexOf(category);
         category = SoundNames.CATEGORIES.get((index + 1) % SoundNames.CATEGORIES.size());

@@ -6,31 +6,31 @@ import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.component.EmptyComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.components.CopyIslandsComponent;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.components.IslandEditorComponent;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.components.ListTabComponent;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.components.SoundEditPanel;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.components.TabButtonWidget;
+import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.util.EnumMap;
 import java.util.Map;
 
-/**
- * Full-screen sound menu styled like modern vanilla in-world screens: vanilla
- * tab sprites on a blurred header, a tiled list background framed by separator
- * lines, and a blurred footer holding the edit panel. Settings open MidnightLib.
- */
+/** Full-screen sound menu styled like modern vanilla in-world screens. */
 public class SoundControlScreen extends AbstractScreen {
 
     private static final int HEADER_HEIGHT = 24;
-    private static final int FOOTER_HEIGHT = SoundEditPanel.PANEL_HEIGHT + 8;
     private static final int MAX_CONTENT_WIDTH = 540;
     private static final int MAX_TABS_WIDTH = 400;
+    private static final int SIDE_RESERVE = 112;
 
-    private final SoundControlState state = new SoundControlState();
+    private final SoundControlState state = SoundControlState.shared();
     private final Map<SoundControlState.Tab, TabButtonWidget> tabButtons =
             new EnumMap<>(SoundControlState.Tab.class);
 
@@ -48,30 +48,37 @@ public class SoundControlScreen extends AbstractScreen {
     public SoundControlScreen() {
         super(Component.literal("Sound Control"));
         this.setBackground(new BlurredBackground());
+        state.onScreenOpened();
     }
 
     @Override
     public void init() {
+        int footerHeight = SoundEditPanel.panelHeight() + 8;
         this.contentWidth = Math.min(MAX_CONTENT_WIDTH, this.width - 24);
         this.contentX = (this.width - contentWidth) / 2;
         this.contentTop = HEADER_HEIGHT + 8;
         this.listBgTop = contentTop + ListTabComponent.LIST_OFFSET;
-        this.footerTop = this.height - FOOTER_HEIGHT;
-        this.tabsWidth = Math.min(MAX_TABS_WIDTH, this.width - 180);
+        this.footerTop = this.height - footerHeight;
+        this.tabsWidth = Math.clamp(this.width - 2 * SIDE_RESERVE, 120, MAX_TABS_WIDTH);
         this.tabsX = (this.width - tabsWidth) / 2;
 
         this.addComponent(new Chrome());
         buildTabButtons();
 
-        this.addWidget(new ButtonWidget(this.width - 76, 2, 70, 20,
+        this.addWidget(new ButtonWidget(this.width - 98, 2, 70, 20,
                 Component.literal("Settings"), button -> Minecraft.getInstance().setScreen(
                 MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID))));
+        ButtonWidget closeButton = new ButtonWidget(this.width - 24, 2, 20, 20,
+                Component.literal("\u2715"), button -> this.onClose());
+        closeButton.setTooltip(Tooltip.create(Component.literal("Close")));
+        this.addWidget(closeButton);
 
         this.contentHost = new EmptyComponent(contentX, contentTop,
                 contentWidth, footerTop - contentTop - 4);
         this.addComponent(contentHost);
 
-        this.editPanel = new SoundEditPanel(contentWidth, state);
+        this.editPanel = new SoundEditPanel(contentWidth, state,
+                () -> toggleSheet(SoundControlState.Sheet.ISLAND_EDITOR));
         this.editPanel.setX(contentX);
         this.editPanel.setY(footerTop + 6);
         this.addComponent(editPanel);
@@ -85,6 +92,13 @@ public class SoundControlScreen extends AbstractScreen {
     public boolean isPauseScreen() {
         // The menu must stay open (and live-updating) while the game runs.
         return false;
+    }
+
+    @Override
+    public void removed() {
+        // Covers Done, Esc and being replaced by another screen alike.
+        SoundTweaks.saveIfDirty();
+        super.removed();
     }
 
     private void buildTabButtons() {
@@ -109,10 +123,39 @@ public class SoundControlScreen extends AbstractScreen {
         rebuildContent();
     }
 
+    private void toggleSheet(SoundControlState.Sheet sheet) {
+        if (state.getSelectedId() == null) return;
+        state.setSheet(state.getSheet() == sheet ? SoundControlState.Sheet.NONE : sheet);
+        rebuildContent();
+    }
+
+    private void closeSheet() {
+        state.setSheet(SoundControlState.Sheet.NONE);
+        rebuildContent();
+    }
+
+    private void openCopySheet() {
+        state.setSheet(SoundControlState.Sheet.COPY_PICKER);
+        rebuildContent();
+    }
+
+    /** The copy sheet returns to the island editor it was opened from, not the sound list. */
+    private void backToIslandEditor() {
+        state.setSheet(SoundControlState.Sheet.ISLAND_EDITOR);
+        rebuildContent();
+    }
+
     private void rebuildContent() {
         contentHost.clear();
-        contentHost.addComponent(new ListTabComponent(
-                contentHost.getWidth(), contentHost.getHeight(), state));
+        switch (state.getSheet()) {
+            case ISLAND_EDITOR -> contentHost.addComponent(new IslandEditorComponent(
+                    contentHost.getWidth(), contentHost.getHeight(), state,
+                    this::closeSheet, this::openCopySheet));
+            case COPY_PICKER -> contentHost.addComponent(new CopyIslandsComponent(
+                    contentHost.getWidth(), contentHost.getHeight(), state, this::backToIslandEditor));
+            case NONE -> contentHost.addComponent(new ListTabComponent(
+                    contentHost.getWidth(), contentHost.getHeight(), state));
+        }
         contentHost.positionUpdated();
     }
 
@@ -137,7 +180,6 @@ public class SoundControlScreen extends AbstractScreen {
             separator(guiGraphics, headerSep, 0, selectedX, HEADER_HEIGHT - 2);
             separator(guiGraphics, headerSep, selectedX + tabWidth, w, HEADER_HEIGHT - 2);
 
-            // Tiled list background with separators on both edges.
             Identifier listBg = tex(inWorld, "menu_list_background");
             guiGraphics.blit(listBg, 0, listBgTop, w, footerTop,
                     0.0F, w / 32.0F, 0.0F, (footerTop - listBgTop) / 32.0F);

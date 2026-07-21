@@ -10,6 +10,12 @@ import java.util.function.IntConsumer;
 /**
  * Vanilla-style slider bound to an integer percentage range. onChange only
  * fires for user interaction; programmatic setPercent calls stay silent.
+ *
+ * <p>That silence has to be enforced explicitly: AbstractSliderButton#setValue
+ * invokes applyValue whenever the value changes, which would otherwise fire
+ * onChange during construction (before the owning panel's fields are assigned
+ * - a crash) and during panel re-syncs (writing stale slider values into the
+ * store, which could silently delete freshly made island overrides).
  */
 public class PercentSlider extends AbstractSliderButton implements IWidget {
 
@@ -18,6 +24,8 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     private final int max;
     private final boolean mutedAtMin;
     private final IntConsumer onChange;
+
+    private boolean syncing;
 
     public PercentSlider(int x, int y, int width, int height, String label,
                          int min, int max, int initial, boolean mutedAtMin, IntConsumer onChange) {
@@ -36,8 +44,13 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
 
     public void setPercent(int percent) {
         int clamped = Mth.clamp(percent, min, max);
-        setValue((double) (clamped - min) / (double) (max - min));
-        updateMessage();
+        syncing = true;
+        try {
+            setValue((double) (clamped - min) / (double) (max - min));
+            updateMessage();
+        } finally {
+            syncing = false;
+        }
     }
 
     @Override
@@ -50,6 +63,8 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     @Override
     protected void applyValue() {
         updateMessage();
-        onChange.accept(getPercent());
+        if (!syncing && onChange != null) {
+            onChange.accept(getPercent());
+        }
     }
 }

@@ -12,16 +12,16 @@
 
 # Enhanced Sound Control
 
-**Precise control over every sound in the game — per-sound volume up to 200%, adjustable play frequency, or a full mute, all from one searchable menu.**
+**Precise control over every sound in the game — per-sound volume slider from 0–200%, adjustable play frequency, all from one searchable menu.**
 </div>
 
 ## Features
 
 ### Per-Sound Volume
-Set any sound's volume between **0% and 200%**. Unlike the vanilla options, going above 100% genuinely amplifies — quiet sounds you keep missing can finally be heard, and loud ones can be tamed. Changes apply instantly to new and already-playing sounds alike.
+Set any sound's volume between **0% and 200%**. Quiet sounds you keep missing can finally be heard, and loud ones can be tamed.
 
 ### Per-Sound Frequency
-Thin out repetitive sounds without silencing them completely. At **70% frequency** a sound only plays 70% of the time; at **0%** it's muted entirely. Perfect for sounds that are fine occasionally but annoying on repeat. Looping sounds roll once and keep their result for their lifetime — or enable re-rolling in the config.
+Thin out repetitive sounds without silencing them completely. At **70% frequency** a sound only plays 70% of the time; at **0%** it's muted entirely. Perfect for sounds that are fine in small doses but annoying when spammed.
 
 ### Recent Sounds Tab
 A live feed of every sound event as it plays, newest first, with play counts and how long ago it fired. Hear something annoying? Open the menu and it's right at the top, ready to edit. The list can be paused while you work — recording keeps going in the background.
@@ -35,11 +35,22 @@ Everything you've tweaked in one place, with a summary of each change ("Vol 70% 
 ### Edit Panel
 Select any sound to get **Volume** and **Frequency** sliders, a **Test** button that previews the sound with your volume tweak applied, and a **Reset** button. The menu is styled after modern vanilla screens, doesn't pause the game, and stays live while it updates. Changes save automatically.
 
+### Per-Island Overrides (Hypixel SkyBlock)
+On Hypixel SkyBlock, any sound can additionally have **different values on specific islands** — for example, mute block breaking sounds in the Garden while keeping them normal everywhere else.
+
+How it works:
+
+- The sliders in the edit panel always change a sound's normal, **"Everywhere"** values — the same on and off SkyBlock, so there are no surprises.
+- On SkyBlock the edit panel gains an **"Edit per island"** button. It opens an island editor in place of the sound list: pick an island on the left, and set that island's own Volume/Frequency sliders on the right. An island starts out *Using Everywhere values*; the moment you move a slider it gets its own override, and **Remove override** takes it back.
+- A **"Copy to..."** button lets you copy the values you're looking at to any number of other islands in one go — nothing is written until you confirm.
+
+While you're on an island, its overrides apply; everywhere else (and outside SkyBlock) the Everywhere values apply.
+
 ---
 
 ## Configuration
 
-Open the sound menu with **`/soundcontrol`**. Settings are available via the **Settings** button in the menu or **Mod Menu → Enhanced Sound Control → Config**. Enhanced Sound Control uses MidnightLib, so all options are editable in-game with live saving.
+Open the sound menu with **`/soundcontrol`** or **K**. Settings are available via the **Settings** button in the menu or **Mod Menu → Enhanced Sound Control → Config**. Enhanced Sound Control uses MidnightLib, so all options are editable in-game with live saving.
 
 | Option | Description |
 |--------|-------------|
@@ -49,16 +60,16 @@ Open the sound menu with **`/soundcontrol`**. Settings are available via the **S
 | Re-Roll Looping Sounds | Re-roll the frequency check on every loop instead of once per sound. |
 | Recent List Size | How many recent sounds to remember (10–50). |
 
-Per-sound tweaks are stored separately in `config/enhancedsoundcontrol.tweaks.json`.
+Per-sound tweaks (including island overrides) are stored separately in `config/enhancedsoundcontrol.tweaks.json`.
 
 ---
 
 ## Installation
 
 1. Install Minecraft with **Fabric Loader** for 26.1+.
-2. Download the latest `.jar` from [Modrinth](https://modrinth.com/mod/enhanced-sound-control).
-3. Place **Fabric API** and **UI Lib** in your `mods` folder. MidnightLib is bundled inside the Enhanced Sound Control jar — no separate download needed.
-4. Launch the game and run `/soundcontrol`.
+2. Download the latest `.jar` from [Modrinth](https://modrinth.com/mod/enhanced-sound-control/versions).
+3. Place **Fabric API** and **UI Lib** in your `mods` folder. MidnightLib and HM-API are bundled inside the Enhanced Sound Control jar — no separate downloads needed.
+4. Launch the game and run `/soundcontrol` or press K.
 
 ## Support & Community
 
@@ -73,9 +84,10 @@ If you'd like to support continued development, you can do so on **Ko-fi** — e
 
 [**Support on Ko-fi →**](https://ko-fi.com/kdgaming1)
 
-## Credits & Attribution
+## Acknowledgements
 
 - [UI Lib](https://daqem.com/projects/ui-lib) by Daqem — the menu framework
 - [MidnightLib](https://midnightdust.eu/wiki/midnightlib/) by MidnightDust — configuration
+- [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron — Hypixel Mod API client used for SkyBlock island detection
 
 > AI tools were extensively used during the creation of this project.

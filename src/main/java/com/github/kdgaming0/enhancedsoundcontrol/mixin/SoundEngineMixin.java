@@ -25,6 +25,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * (unlike SoundInstance#getVolume, which vanilla clamps to [0,1] and reuses
  * for attenuation) genuinely amplifies above 100%. WrapOperation is used so
  * the hook chains with other mods wrapping the same call.
+ *
+ * <p>Both hooks resolve SoundTweaks.getEffective, which picks the SkyBlock
+ * island override when the player is on that island and the base tweak
+ * otherwise, so island volume changes apply live to ticking sounds too.
  */
 @Mixin(SoundEngine.class)
 public abstract class SoundEngineMixin {
@@ -41,7 +45,7 @@ public abstract class SoundEngineMixin {
         if (!ModConfig.modEnabled || SoundTweaks.isPreview(instance)) {
             return;
         }
-        SoundTweaks.Tweak tweak = SoundTweaks.getIfEdited(instance.getIdentifier());
+        SoundTweaks.Tweak tweak = SoundTweaks.getEffective(instance.getIdentifier());
         if (tweak == null) {
             return;
         }
@@ -73,7 +77,12 @@ public abstract class SoundEngineMixin {
         if (!ModConfig.modEnabled) {
             return vanilla;
         }
-        SoundTweaks.Tweak tweak = SoundTweaks.getIfEdited(instance.getIdentifier());
+        // Test previews play at the exact volume the sliders show, regardless
+        // of which island the player is standing on.
+        if (SoundTweaks.isPreview(instance)) {
+            return vanilla * (SoundTweaks.previewVolume() / 100.0F);
+        }
+        SoundTweaks.Tweak tweak = SoundTweaks.getEffective(instance.getIdentifier());
         if (tweak == null || tweak.volume() == SoundTweaks.DEFAULT_VOLUME) {
             return vanilla;
         }

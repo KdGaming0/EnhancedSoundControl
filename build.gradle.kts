@@ -54,16 +54,30 @@ repositories {
             includeGroup("com.daqem.uilib")
         }
     }
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = uri("https://maven.azureaaron.net/releases")
+            }
+        }
+        filter {
+            includeGroup("net.azureaaron")
+        }
+    }
 }
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
-    modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-    modImplementation("com.daqem.uilib:uilib-fabric:${property("deps.uilib_version")}")
+    implementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
+    implementation("com.daqem.uilib:uilib-fabric:${property("deps.uilib_version")}")
 
-    modImplementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
+    implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
     include("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
+
+    implementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
+    include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
 
     implementation("org.msgpack:msgpack-core:0.9.12")
 
