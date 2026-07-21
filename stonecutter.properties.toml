@@ -1,28 +1,28 @@
 # See https://stonecutter.kikugie.dev/wiki/config/properties#centralized-properties
-mod.id = "template"
-mod.name = "Template"
-mod.group = "com.example"
-mod.version = "0.1.0"
+mod.id = "enhanced_sound_control"
+mod.name = "Enhanced Sound Control"
+mod.group = "com.github.kdgaming0"
+mod.version = "0.0.1"
 
 deps.fabric_loader = "0.19.3"
 loomx.loom_version = "1.17-SNAPSHOT"
 
-["1.21.1"]
-# Mod compatibility range in fabric.mod.json
-mod.mc_compat = ">=1.21 <=1.21.1"
-# List of releases to be marked compatible on Modrinth/Curseforge
-mod.mc_releases = ["1.21", "1.21.1"]
+["26.1"]
+mod.mc_compat = "~26.1"
+mod.mc_releases = ["26.1", "26.1.1", "26.1.2"]
 
-deps.fabric_api = "0.116.10+1.21.1"
+deps.fabric_api = "0.154.0+26.1.2"
+deps.midnightlib_version = "1.9.3+26.1-fabric"
+deps.modmenu_version = "18.0.0-beta.1"
+deps.uilib_version="20.1.4"
+deps.rpc_version="1.2.7"
 
-["1.21.11"]
-mod.mc_compat = "1.21.11"
-mod.mc_releases = ["1.21.11"]
-
-deps.fabric_api = "0.141.3+1.21.11"
-
-["26.2.x"]
+["26.2"]
 mod.mc_compat = "~26.2"
 mod.mc_releases = ["26.2"]
 
-deps.fabric_api = "0.152.2+26.2"
+deps.fabric_api = "0.155.2+26.2"
+deps.midnightlib_version = "1.9.3+26.2-fabric"
+deps.modmenu_version = "20.0.1"
+deps.uilib_version="21.1.1"
+deps.rpc_version="1.2.7"
