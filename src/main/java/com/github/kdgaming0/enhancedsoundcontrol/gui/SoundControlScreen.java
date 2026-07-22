@@ -163,6 +163,21 @@ public class SoundControlScreen extends AbstractScreen {
      */
     private final class Chrome extends AbstractComponent {
 
+        // Identifier construction validates every character; resolve the six
+        // possible textures once instead of per frame.
+        private static final Identifier HEADER_SEP =
+                Identifier.withDefaultNamespace("textures/gui/header_separator.png");
+        private static final Identifier HEADER_SEP_INWORLD =
+                Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png");
+        private static final Identifier FOOTER_SEP =
+                Identifier.withDefaultNamespace("textures/gui/footer_separator.png");
+        private static final Identifier FOOTER_SEP_INWORLD =
+                Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
+        private static final Identifier LIST_BG =
+                Identifier.withDefaultNamespace("textures/gui/menu_list_background.png");
+        private static final Identifier LIST_BG_INWORLD =
+                Identifier.withDefaultNamespace("textures/gui/inworld_menu_list_background.png");
+
         Chrome() {
             super(0, 0, SoundControlScreen.this.width, SoundControlScreen.this.height);
         }
@@ -175,28 +190,22 @@ public class SoundControlScreen extends AbstractScreen {
 
             guiGraphics.text(Minecraft.getInstance().font, "Sound Control", 8, 8, 0xFFFFFFFF, true);
 
-            int tabWidth = tabsWidth / SoundControlState.Tab.values().length;
+            int tabWidth = tabsWidth / tabButtons.size();
             int selectedX = tabsX + state.getTab().ordinal() * tabWidth;
-            Identifier headerSep = tex(inWorld, "header_separator");
+            Identifier headerSep = inWorld ? HEADER_SEP_INWORLD : HEADER_SEP;
             separator(guiGraphics, headerSep, 0, selectedX, HEADER_HEIGHT - 2);
             separator(guiGraphics, headerSep, selectedX + tabWidth, w, HEADER_HEIGHT - 2);
 
-            Identifier listBg = tex(inWorld, "menu_list_background");
-            guiGraphics.blit(listBg, 0, listBgTop, w, footerTop,
+            guiGraphics.blit(inWorld ? LIST_BG_INWORLD : LIST_BG, 0, listBgTop, w, footerTop,
                     0.0F, w / 32.0F, 0.0F, (footerTop - listBgTop) / 32.0F);
-            separator(guiGraphics, tex(inWorld, "header_separator"), 0, w, listBgTop - 2);
-            separator(guiGraphics, tex(inWorld, "footer_separator"), 0, w, footerTop);
+            separator(guiGraphics, headerSep, 0, w, listBgTop - 2);
+            separator(guiGraphics, inWorld ? FOOTER_SEP_INWORLD : FOOTER_SEP, 0, w, footerTop);
         }
 
         private void separator(GuiGraphicsExtractor guiGraphics, Identifier texture, int x0, int x1, int y) {
             if (x1 > x0) {
                 guiGraphics.blit(texture, x0, y, x1, y + 2, 0.0F, (x1 - x0) / 32.0F, 0.0F, 1.0F);
             }
-        }
-
-        private Identifier tex(boolean inWorld, String name) {
-            return Identifier.withDefaultNamespace(
-                    "textures/gui/" + (inWorld ? "inworld_" + name : name) + ".png");
         }
     }
 }

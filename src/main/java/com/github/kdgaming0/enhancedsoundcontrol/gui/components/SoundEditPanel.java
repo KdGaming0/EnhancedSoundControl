@@ -4,6 +4,7 @@ import com.daqem.uilib.gui.component.EmptyComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
@@ -26,25 +27,26 @@ import java.util.Set;
 public class SoundEditPanel extends EmptyComponent {
 
     private static final int BASE_HEIGHT = 60;
-    private static final int SCOPE_ROW_HEIGHT = 22;
-
-    private static final int COLOR_NAME = 0xFFFFFFFF;
-    private static final int COLOR_SUBTITLE = 0xFF999999;
-    private static final int COLOR_MODIFIED = 0xFFFFB020;
-    private static final int COLOR_PLACEHOLDER = 0xFFAAAAAA;
 
     private final SoundControlState state;
-    private final PercentSlider volumeSlider;
-    private final PercentSlider frequencySlider;
-    private final ButtonWidget testButton;
+    private final TweakSliderGroup sliders;
     private final ButtonWidget resetButton;
     private final @Nullable ButtonWidget islandButton;
 
     private final int buttonRowStart;
 
-    private int lastSeenRevision = -1;
-    private @Nullable Identifier lastSyncedId;
     private boolean widgetsVisible = true;
+
+    // Header strings/widths are rebuilt only when the tweak revision or the
+    // selection changes; everything else is drawn from these caches per frame.
+    private int lastRevision = -1;
+    private @Nullable Identifier lastCachedId;
+    private String cachedName = "";
+    private int cachedNameWidth;
+    private boolean cachedModified;
+    private int cachedModifiedWidth;
+    private String cachedOverridesText = "";
+    private String cachedSubline = "";
 
     public SoundEditPanel(int width, SoundControlState state, Runnable onIslandEditorOpen) {
         super(0, 0, width, panelHeight());
@@ -52,14 +54,6 @@ public class SoundEditPanel extends EmptyComponent {
 
         boolean skyBlock = HypixelLocation.isOnSkyBlock();
         int slidersY = 34;
-
-        int half = (width - 4) / 2;
-        this.volumeSlider = new PercentSlider(0, slidersY, half, 20, "Volume",
-                0, SoundTweaks.MAX_VOLUME, SoundTweaks.DEFAULT_VOLUME, false,
-                percent -> applySlidersToStore());
-        this.frequencySlider = new PercentSlider(width - half, slidersY, half, 20, "Frequency",
-                0, SoundTweaks.MAX_FREQUENCY, SoundTweaks.DEFAULT_FREQUENCY, true,
-                percent -> applySlidersToStore());
 
         final int gap = 4;
         int cursor = width;
@@ -71,23 +65,18 @@ public class SoundEditPanel extends EmptyComponent {
             if (selected != null) SoundTweaks.resetScoped(selected, null);
         });
         cursor -= 55 + gap;
-        this.testButton = new SilentButton(cursor, 6, 55, 20,
-                Component.literal("Test"), button -> {
-            Identifier selected = state.getSelectedId();
-            if (selected != null) SoundTweaks.preview(selected, volumeSlider.getPercent());
-        });
 
-        this.addWidget(volumeSlider);
-        this.addWidget(frequencySlider);
-        this.addWidget(testButton);
+        int half = (width - 4) / 2;
+        this.sliders = new TweakSliderGroup(state::getSelectedId, () -> null, false,
+                0, slidersY, half,
+                width - half, slidersY, half,
+                cursor, 6, 55);
+
+        this.addWidget(sliders.volumeSlider);
+        this.addWidget(sliders.frequencySlider);
+        this.addWidget(sliders.testButton);
         this.addWidget(resetButton);
 
-        volumeSlider.setTooltip(Tooltip.create(Component.literal(
-                "How loud this sound plays. 100% is vanilla, up to 200% amplifies it, 0% mutes it.")));
-        frequencySlider.setTooltip(Tooltip.create(Component.literal(
-                "Chance for the sound to play at all. 100% plays every time, 50% skips half, 0% never plays.")));
-        testButton.setTooltip(Tooltip.create(Component.literal(
-                "Play this sound once at the volume you set (ignores frequency).")));
         resetButton.setTooltip(Tooltip.create(Component.literal(skyBlock
                 ? "Reset the Everywhere values back to defaults. Island overrides are kept; remove them in the island editor."
                 : "Reset this sound back to defaults.")));
@@ -135,60 +124,55 @@ public class SoundEditPanel extends EmptyComponent {
             setWidgetsVisible(false);
             guiGraphics.centeredText(Minecraft.getInstance().font,
                     Component.literal("Select a sound above to edit it."),
-                    x + width / 2, y + getHeight() / 2 - 4, COLOR_PLACEHOLDER);
+                    x + width / 2, y + getHeight() / 2 - 4, UiColors.MUTED);
             return;
         }
 
         setWidgetsVisible(true);
-        if (lastSeenRevision != SoundTweaks.revision() || !selected.equals(lastSyncedId)) {
-            SoundTweaks.Tweak tweak = SoundTweaks.get(selected);
-            volumeSlider.setPercent(tweak.volume());
-            frequencySlider.setPercent(tweak.frequency());
-            lastSeenRevision = SoundTweaks.revision();
-            lastSyncedId = selected;
+        sliders.sync();
+
+        Font font = Minecraft.getInstance().font;
+        if (lastRevision != SoundTweaks.revision() || !selected.equals(lastCachedId)) {
+            lastRevision = SoundTweaks.revision();
+            lastCachedId = selected;
+            refreshCache(selected, font);
         }
 
+        guiGraphics.text(font, cachedName, x, y + 7, UiColors.TITLE, true);
+        int markerX = x + cachedNameWidth;
+        resetButton.active = cachedModified;
+        if (cachedModified) {
+            guiGraphics.text(font, " *modified", markerX, y + 7, UiColors.ACCENT, true);
+            markerX += cachedModifiedWidth;
+        }
+        if (!cachedOverridesText.isEmpty()) {
+            guiGraphics.text(font, cachedOverridesText, markerX, y + 7, UiColors.ACCENT, true);
+        }
+        guiGraphics.text(font, cachedSubline, x, y + 19, UiColors.SUBTITLE, true);
+    }
+
+    private void refreshCache(Identifier selected, Font font) {
+        int textMaxWidth = buttonRowStart - 10;
+        cachedName = font.plainSubstrByWidth(SoundNames.displayName(selected), textMaxWidth);
+        cachedNameWidth = font.width(cachedName);
+        cachedModified = !SoundTweaks.get(selected).isDefault();
+        cachedModifiedWidth = cachedModified ? font.width(" *modified") : 0;
+
         Set<String> overrides = SoundTweaks.islandModes(selected);
+        cachedOverridesText = overrides.isEmpty() ? "" : " *edited on " + overrideHint(overrides);
         if (islandButton != null) {
             islandButton.setMessage(Component.literal(overrides.isEmpty()
                     ? "Edit per island" : "Edit per island (" + overrides.size() + ")"));
         }
 
-        Font font = Minecraft.getInstance().font;
-        int textMaxWidth = buttonRowStart - 10;
-        String name = font.plainSubstrByWidth(SoundNames.displayName(selected), textMaxWidth);
-        guiGraphics.text(font, name, x, y + 7, COLOR_NAME, true);
-
-        int markerX = x + font.width(name);
-        boolean modified = !SoundTweaks.get(selected).isDefault();
-        resetButton.active = modified;
-        if (modified) {
-            String marker = " *modified";
-            guiGraphics.text(font, marker, markerX, y + 7, COLOR_MODIFIED, true);
-            markerX += font.width(marker);
-        }
-        if (!overrides.isEmpty()) {
-            guiGraphics.text(font, " *edited on " + overrideHint(overrides),
-                    markerX, y + 7, COLOR_MODIFIED, true);
-        }
-
         String subline = SoundNames.idForDisplay(selected) + " · " + SoundNames.categoryOf(selected);
-        guiGraphics.text(font, font.plainSubstrByWidth(subline, textMaxWidth), x, y + 19, COLOR_SUBTITLE, true);
-    }
-
-    private void applySlidersToStore() {
-        Identifier selected = state.getSelectedId();
-        if (selected == null) return;
-        SoundTweaks.setScoped(selected, null,
-                new SoundTweaks.Tweak(volumeSlider.getPercent(), frequencySlider.getPercent()));
+        cachedSubline = font.plainSubstrByWidth(subline, textMaxWidth);
     }
 
     private void setWidgetsVisible(boolean visible) {
         if (this.widgetsVisible == visible) return;
         this.widgetsVisible = visible;
-        volumeSlider.visible = visible;
-        frequencySlider.visible = visible;
-        testButton.visible = visible;
+        sliders.setVisible(visible);
         resetButton.visible = visible;
         if (islandButton != null) islandButton.visible = visible;
     }

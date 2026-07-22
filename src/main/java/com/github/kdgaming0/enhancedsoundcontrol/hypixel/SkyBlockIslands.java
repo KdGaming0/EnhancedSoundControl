@@ -1,6 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.hypixel;
 
-import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.TextUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -22,6 +22,12 @@ public final class SkyBlockIslands {
      * Modes learned from location packets this session or loaded from disk.
      */
     private static final Map<String, String> LEARNED = new ConcurrentHashMap<>();
+    /**
+     * Fired when a new island name is learned, possibly on the network thread;
+     * wired at mod init (persistence marks its file dirty).
+     */
+    private static volatile Runnable onLearned = () -> {
+    };
 
     static {
         BUILT_IN.put("dynamic", "Private Island");
@@ -50,13 +56,17 @@ public final class SkyBlockIslands {
     private SkyBlockIslands() {
     }
 
+    public static void setOnLearned(Runnable listener) {
+        onLearned = listener;
+    }
+
     /**
      * Called from the network thread for every SkyBlock location update.
      */
     public static void learn(String mode, String mapName) {
         if (BUILT_IN.containsKey(mode)) return;
         if (!mapName.equals(LEARNED.put(mode, mapName))) {
-            SoundTweaks.islandNamesChanged();
+            onLearned.run();
         }
     }
 
@@ -96,12 +106,7 @@ public final class SkyBlockIslands {
      * "crystal_hollows" -> "Crystal Hollows" for modes we have no name for.
      */
     private static String prettify(String mode) {
-        StringBuilder sb = new StringBuilder();
-        for (String word : mode.split("_")) {
-            if (word.isEmpty()) continue;
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return sb.length() > 0 ? sb.toString() : mode;
+        String pretty = TextUtil.titleCaseWords(mode, "_");
+        return pretty.isEmpty() ? mode : pretty;
     }
 }

@@ -3,6 +3,7 @@ package com.github.kdgaming0.enhancedsoundcontrol;
 import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlScreen;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
+import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -31,6 +32,9 @@ public class EnhancedSoundControl implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MidnightConfig.init(MOD_ID, EnhancedSoundControlConfig.class);
+        // Learned island names persist inside the tweaks file, so learning must
+        // mark it dirty; wired here to keep hypixel free of a sound dependency.
+        SkyBlockIslands.setOnLearned(SoundTweaks::islandNamesChanged);
         SoundTweaks.load();
         HypixelLocation.init();
 

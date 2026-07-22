@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Enhanced Sound Control — a Fabric client mod for Minecraft giving per-sound-event volume (0–200%), play-frequency (0–100% chance to play), and full mute, editable live from an in-game menu (`/soundcontrol`). Adds optional per-SkyBlock-island overrides on Hypixel via HM API location packets.
+Enhanced Sound Control — a Fabric client mod for Minecraft giving per-sound-event volume (0–200%), play-frequency (0–100% chance to play), and full mute, editable live from an in-game menu (`/soundcontrol`, or the `K` keybind — optionally gated behind a held Alt via `requireModifierKey`). Adds optional per-SkyBlock-island overrides on Hypixel via HM API location packets.
 
 ## Build system: Stonecutter multi-version
 
@@ -26,7 +26,9 @@ Common commands (run from repo root; `gradlew`/`gradlew.bat` are the Stonecutter
 ./gradlew publishToAllPlatforms     # sequential Modrinth+CurseForge publish across all release versions (needs MODRINTH_TOKEN/CURSEFORGE_TOKEN)
 ```
 
-There is no test suite in this repo currently.
+There is no test suite in this repo currently — `./gradlew build` (compile + jar + `processResources`) is the only automated check.
+
+Java 25 toolchain (Adoptium) for all versions; `enhancedsoundcontrol.mixins.json` is at `compatibilityLevel` JAVA_25 accordingly.
 
 The shared `run/` directory (game instance, options, worlds) is intentionally shared across all versions (`runDir = "../../run"` in `build.gradle.kts`) so login/worlds/settings persist regardless of which version you launch.
 
@@ -39,20 +41,39 @@ The shared `run/` directory (game instance, options, worlds) is intentionally sh
 - `@WrapOperation` around `calculateVolume(float, SoundSource)` scales volume, applied at both call sites (initial gain and ticking-sound updates) so amplification above 100% (which vanilla's own volume field can't do — it clamps to `[0,1]`) works for continuously-updated sounds too.
 - Both hooks resolve tweaks via `SoundTweaks.getEffective(id)`, which is island-aware. Preview playback (the edit panel's Test button) is exempted from the frequency gate via `SoundTweaks.isPreview(instance)` but still gets the volume tweak.
 
-**`sound/SoundTweaks`**: the tweak store and its persistence (`config/enhancedsoundcontrol.tweaks.json`, debounced 1.5s after the last change, and flushed on client stop). Each sound has a base ("Everywhere") tweak plus a map of SkyBlock island-mode-key → override tweak; a sound with nothing customized isn't stored at all. Playback resolution is: current island's override if one exists and the player is on that island, else the base tweak. Handles both the current v2 file format (with island overrides + learned island names) and loading legacy v1 flat files as base-only.
+**`sound/SoundTweaks`** (+ package-private **`sound/SoundTweaksIo`**): the tweak store and its persistence (`config/enhancedsoundcontrol.tweaks.json`, debounced 1.5s after the last change, flushed on client stop). Each sound has a base ("Everywhere") tweak plus a map of SkyBlock island-mode-key → override tweak; a sound with nothing customized isn't stored at all. `SoundTweaks` owns the in-memory store, the public API, and the debounce decision; `SoundTweaksIo` owns the file path, Gson, and the v1/v2 formats (v2 = island overrides + learned island names; legacy v1 flat files load as base-only). Two resolution methods that are easy to confuse:
+- `getEffective(id)` — **playback** resolution: current island's override if the player is on that island, else base, else `null` (null = untouched, the mixin's fast-path early-out).
+- `resolveForTarget(id, mode)` — **UI** resolution for an explicitly chosen scope; `null` mode means "Everywhere".
+
+A `revision()` counter bumps on every mutation; GUI components key their caches and rebuilds off it rather than diffing state.
 
 **`hypixel/HypixelLocation` + `hypixel/SkyBlockIslands`**: island tracking is decoupled from tweak logic. `HypixelLocation` listens to HM API's `hyevent:location` packets (network thread, `volatile` state) to know the current SkyBlock mode key, clearing it on disconnect or non-SkyBlock/error responses. `SkyBlockIslands` maps mode keys to display names, has a built-in table for known islands, and "learns" unknown ones from live location packets (persisted so newly-added Hypixel islands are usable immediately, and so a sound edited against a since-renamed/removed island keeps a readable name).
 
-**GUI (`gui/`)**: `SoundControlScreen` + `SoundControlState` (search/tab/selection state) drive `components/`: `ListTabComponent` (Recent/All/Edited tabs), `SoundEntryRow`, `SoundEditPanel` (Volume/Frequency `PercentSlider`s, Test, Reset), and `IslandPickerComponent` (single-select target picker) + `CopyIslandsComponent` (explicit copy-to-islands sheet) for the SkyBlock per-island override UI. The full behavioral contract for island scoping — the single-target model, what Reset/Test/copy actions do and don't write — is specified in `island-scope-spec.md`; consult it before changing selection or override logic, its acceptance criteria section is the source of truth for edge cases.
+The `hypixel` package must not depend on `sound` — that was the project's only package cycle. Learning fires a `volatile` `SkyBlockIslands.setOnLearned(...)` callback instead, wired to `SoundTweaks::islandNamesChanged` in `onInitializeClient` **before** `SoundTweaks.load()` / `HypixelLocation.init()`. Keep it that way.
 
-**Config**: two independent systems — `config/ModConfig` (MidnightLib-backed, user-facing toggles like `modEnabled`, `reRollLoopingSounds`, live-editable via Mod Menu) vs. `sound/SoundTweaks`' own JSON file (per-sound data, not exposed through MidnightLib).
+**GUI (`gui/`)**: `SoundControlScreen` + `SoundControlState` (a shared singleton holding search/tab/selection state, so the menu reopens where you left it) drive `components/`. The list area is a **sheet machine** — `SoundControlState.Sheet` is `NONE` (the sound list), `ISLAND_EDITOR`, or `COPY_PICKER`, and the island UIs replace the list in place rather than opening sub-screens.
+
+- `ListTabComponent` (Recent/All/Edited tabs) → `SoundEntryRow` → `RowHitBox`; `SoundListComponent` scrolls them via `CullingScrollWidget`.
+- `SoundEditPanel` (right pane: Test, Reset, "Edit per island") and `IslandEditorComponent` (per-island pane) both embed `TweakSliderGroup` — the shared Volume/Frequency `PercentSlider` pair, revision-keyed store sync, and write-back. **Slider logic belongs in `TweakSliderGroup`, not in either panel**; that duplication was already removed once.
+- `CopyIslandsComponent` is the explicit copy-to-islands sheet — nothing is written until confirm.
+
+Island-scoping contract (previously in a since-deleted `island-scope-spec.md`; now carried by the class javadocs): selecting an island **never** writes; only a slider drag writes; programmatic `setPercent` must stay silent; `TweakSliderGroup`'s `requireScope` flag is what stops the island editor writing while no island is picked. The main-panel sliders always edit the "Everywhere" base, on or off SkyBlock.
+
+Shared GUI helpers, so new code doesn't re-grow the duplication: `UiColors` (ARGB constants), `ConfirmClicks` (the triple-click "Sure? (n)" state machine), `IslandRows` (island name + "(here)" + override-summary row drawing), `util/TextUtil.titleCaseWords`, `SoundNames` (display names, plus `normalizeQuery`/`matchesNormalized` — the cached search path; don't lowercase per-id in a filter loop).
+
+**Config**: two independent systems — `config/EnhancedSoundControlConfig` (MidnightLib-backed, user-facing toggles like `modEnabled`, `reRollLoopingSounds`, `requireModifierKey`, live-editable via Mod Menu, stored at `config/enhancedsoundcontrol.json`) vs. `sound/SoundTweaks`' own JSON file (per-sound data, not exposed through MidnightLib).
+
+**Threading**: `getEffective` is read from sound-engine threads, `HypixelLocation`/`SkyBlockIslands` are written from the network thread, and the GUI writes from the render thread. `SoundTweaks`' maps are `ConcurrentHashMap` and its mutable scalars `volatile` for that reason — don't swap them back to plain `HashMap`/fields.
+
+**Performance constraint**: `RecentSounds.record` and the mixin's `getEffective` lookup are the only code that runs while the menu is closed, i.e. on every sound the game starts. Keep both allocation-free and O(1); see the perf entry in `IMPLEMENTATION_LOG.md` for what was already tuned (and why `CullingScrollWidget` exists).
 
 ## External dependencies of note
 
 - **UILib** (`com.daqem.uilib`) — the menu/widget framework the GUI is built on.
 - **MidnightLib** — settings framework; bundled/embedded in the built jar (`include(...)` in `build.gradle.kts`), not a runtime-only dependency.
 - **HM API** (`net.azureaaron:hm-api`) — Hypixel Mod API client; also embedded. This is what makes SkyBlock island detection possible without server-side support.
-- **fabric.mod.json / *.mixins.json are templated** — placeholders like `${id}`, `${version}`, `${minecraft}` are expanded by the `processResources` task from Stonecutter properties; don't hand-edit resolved values into the checked-in template files.
+- **fabric.mod.json is templated** — placeholders like `${id}`, `${version}`, `${minecraft}`, `${uilib}` are expanded by the `processResources` task from Stonecutter properties; don't hand-edit resolved values into the checked-in template file. (`processResources` also runs `expand` over `*.mixins.json`, so `$`/`${` in those files is meaningful.)
+- `src/main/resources/enhancedsoundcontrol.ct` is a **classTweaker** (`classTweaker v2 official`) wired through loom's `accessWidenerPath`; it's currently empty of entries.
 
 ## graphify
 
@@ -70,6 +91,7 @@ Rules:
 
 - `CLAUDE.md`: Project architecture and design overview.
 - `IMPLEMENTATION_LOG.md`: Record of implementation decisions and reasoning. Keep entries concise (maximum 500 lines total).
+- Note that `IMPLEMENTATION_LOG.md`, `graphify-out/`, and `.claude/` are gitignored — they're local working context, not part of the published repo, so they won't show up in diffs or PRs.
 
 ## Workflow
 

@@ -4,14 +4,15 @@ import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.component.EmptyComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
-import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -30,6 +31,8 @@ public class CopyIslandsComponent extends EmptyComponent {
     private final SoundControlState state;
     private final Set<String> chosen = new LinkedHashSet<>();
     private final ButtonWidget copyButton;
+    // The source scope can't change while this sheet is open.
+    private @Nullable String cachedTitle;
 
     public CopyIslandsComponent(int width, int height, SoundControlState state, Runnable onClose) {
         super(0, 0, width, height);
@@ -72,10 +75,11 @@ public class CopyIslandsComponent extends EmptyComponent {
                                    float partialTick, int parentWidth, int parentHeight) {
         copyButton.active = !chosen.isEmpty();
         Font font = Minecraft.getInstance().font;
-        String title = font.plainSubstrByWidth(
-                "Copy the " + state.editorIslandLabel() + " values to:", getWidth() - 134);
-        guiGraphics.text(font, title, getTotalX(), getTotalY() + 6,
-                IslandEditorComponent.COLOR_TITLE, true);
+        if (cachedTitle == null) {
+            cachedTitle = font.plainSubstrByWidth(
+                    "Copy the " + state.editorIslandLabel() + " values to:", getWidth() - 134);
+        }
+        guiGraphics.text(font, cachedTitle, getTotalX(), getTotalY() + 6, UiColors.TITLE, true);
     }
 
     /**
@@ -84,12 +88,7 @@ public class CopyIslandsComponent extends EmptyComponent {
     private final class CopyRow extends AbstractComponent {
 
         private static final int ROW_HEIGHT = SoundEntryRow.ROW_HEIGHT;
-        private static final int COLOR_HOVER = 0x1AFFFFFF;
-        private static final int COLOR_NAME = 0xFFFFFFFF;
-        private static final int COLOR_HERE = 0xFF55FF55;
-        private static final int COLOR_VALUES = 0xFFAAAAAA;
         private static final int COLOR_BOX = 0xFF888888;
-        private static final int COLOR_MARK = 0xFFFFB020;
 
         private final String mode;
         private final boolean here;
@@ -115,31 +114,19 @@ public class CopyIslandsComponent extends EmptyComponent {
             int textY = y + (ROW_HEIGHT - font.lineHeight) / 2;
 
             if (hitBox.isHovered()) {
-                guiGraphics.fill(x, y, x + width, y + ROW_HEIGHT, COLOR_HOVER);
+                guiGraphics.fill(x, y, x + width, y + ROW_HEIGHT, UiColors.HOVER);
             }
 
             int boxX = x + 5;
             int boxY = y + (ROW_HEIGHT - 8) / 2;
             guiGraphics.outline(boxX, boxY, 8, 8, COLOR_BOX);
             if (chosen.contains(mode)) {
-                guiGraphics.fill(boxX + 2, boxY + 2, boxX + 6, boxY + 6, COLOR_MARK);
+                guiGraphics.fill(boxX + 2, boxY + 2, boxX + 6, boxY + 6, UiColors.ACCENT);
             }
 
-            String name = SkyBlockIslands.displayName(mode);
-            guiGraphics.text(font, name, boxX + 13, textY, COLOR_NAME, false);
-            if (here) {
-                guiGraphics.text(font, " (here)", boxX + 13 + font.width(name), textY, COLOR_HERE, false);
-            }
-
-            // Shows what would be overwritten.
-            Identifier sound = state.getSelectedId();
-            if (sound != null) {
-                String summary = SoundTweaks.getScoped(sound, mode).summarize();
-                if (!summary.isEmpty()) {
-                    guiGraphics.text(font, summary, x + width - 5 - font.width(summary), textY,
-                            COLOR_VALUES, false);
-                }
-            }
+            IslandRows.drawName(guiGraphics, font, boxX + 13, textY, mode, here);
+            // The summary shows what would be overwritten.
+            IslandRows.drawSummary(guiGraphics, font, state.getSelectedId(), mode, x, width, textY);
         }
     }
 }

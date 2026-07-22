@@ -4,6 +4,7 @@ import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -21,12 +22,6 @@ import java.util.function.Supplier;
 public class SoundEntryRow extends AbstractComponent {
 
     public static final int ROW_HEIGHT = 22;
-
-    private static final int COLOR_HOVER = 0x1AFFFFFF;
-    private static final int COLOR_NAME = 0xFFFFFFFF;
-    private static final int COLOR_ID = 0xFF888888;
-    private static final int COLOR_META = 0xFFAAAAAA;
-    private static final int COLOR_EDITED_DOT = 0xFFFFB020;
 
     private final Identifier id;
     private final SoundControlState state;
@@ -64,7 +59,7 @@ public class SoundEntryRow extends AbstractComponent {
             guiGraphics.fill(x, y, x + width, y + ROW_HEIGHT, 0xFFFFFFFF);
             guiGraphics.fill(x + 1, y + 1, x + width - 1, y + ROW_HEIGHT - 1, 0xFF000000);
         } else if (hitBox.isHovered()) {
-            guiGraphics.fill(x, y, x + width, y + ROW_HEIGHT, COLOR_HOVER);
+            guiGraphics.fill(x, y, x + width, y + ROW_HEIGHT, UiColors.HOVER);
         }
 
         String meta = metaSupplier.get();
@@ -73,35 +68,21 @@ public class SoundEntryRow extends AbstractComponent {
         int dotWidth = edited ? 10 : 0;
         int metaRight = x + width - 5 - rightInset;
 
-        guiGraphics.text(font, meta, metaRight - metaWidth, textY, COLOR_META, false);
+        guiGraphics.text(font, meta, metaRight - metaWidth, textY, UiColors.MUTED, false);
         if (edited) {
             int dotX = metaRight - metaWidth - dotWidth + 2;
-            guiGraphics.fill(dotX, textY + 2, dotX + 4, textY + 6, COLOR_EDITED_DOT);
+            guiGraphics.fill(dotX, textY + 2, dotX + 4, textY + 6, UiColors.ACCENT);
         }
 
         // Name + gray id, truncated to whatever space remains.
         int available = (metaRight - metaWidth - dotWidth - 6) - (x + 5);
         if (available > 0) {
             String name = font.plainSubstrByWidth(displayName, available);
-            guiGraphics.text(font, name, x + 5, textY, COLOR_NAME, false);
+            guiGraphics.text(font, name, x + 5, textY, UiColors.TITLE, false);
             int nameWidth = font.width(name);
             String idText = font.plainSubstrByWidth(" · " + SoundNames.idForDisplay(id),
                     Math.max(0, available - nameWidth));
-            guiGraphics.text(font, idText, x + 5 + nameWidth, textY, COLOR_ID, false);
-        }
-    }
-
-    /**
-     * Invisible button that provides hover/click/focus/tooltip for the whole row.
-     */
-    private static class RowHitBox extends ButtonWidget {
-
-        RowHitBox(int x, int y, int width, int height, OnPress onPress) {
-            super(x, y, width, height, Component.empty(), onPress);
-        }
-
-        @Override
-        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+            guiGraphics.text(font, idText, x + 5 + nameWidth, textY, UiColors.ID_GRAY, false);
         }
     }
 }

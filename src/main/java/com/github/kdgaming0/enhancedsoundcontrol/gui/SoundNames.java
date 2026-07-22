@@ -1,11 +1,13 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui;
 
 import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
+import com.github.kdgaming0.enhancedsoundcontrol.util.TextUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.List;
@@ -21,6 +23,13 @@ public final class SoundNames {
     public static final String CATEGORY_ALL = "All";
     public static final List<String> CATEGORIES = List.of(CATEGORY_ALL, "Blocks", "Entities", "Items", "Music", "UI", "Ambient", "Other");
     private static final Map<Identifier, String> DISPLAY_CACHE = new ConcurrentHashMap<>();
+    /**
+     * Pre-lowered "id\ndisplay name" per sound, so filtering ~2000 ids per
+     * keystroke is one contains() on a cached string instead of two
+     * toLowerCase allocations per id. '\n' can't occur in a search box query,
+     * so a query can never falsely match across the id/name boundary.
+     */
+    private static final Map<Identifier, String> SEARCH_KEY_CACHE = new ConcurrentHashMap<>();
     private static List<Identifier> allSoundIds;
 
     private SoundNames() {
@@ -45,13 +54,8 @@ public final class SoundNames {
         }
         String path = id.getPath();
         String tail = path.contains(".") ? path.substring(path.indexOf('.') + 1) : path;
-        StringBuilder sb = new StringBuilder();
-        for (String word : tail.split("[._]")) {
-            if (word.isEmpty()) continue;
-            if (!sb.isEmpty()) sb.append(' ');
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return !sb.isEmpty() ? sb.toString() : path;
+        String pretty = TextUtil.titleCaseWords(tail, "[._]");
+        return pretty.isEmpty() ? path : pretty;
     }
 
     /**
@@ -78,10 +82,19 @@ public final class SoundNames {
         return "Other";
     }
 
-    public static boolean matchesQuery(Identifier id, String query) {
-        if (query == null || query.isBlank()) return true;
-        String q = query.toLowerCase(Locale.ROOT);
-        return id.toString().contains(q) || displayName(id).toLowerCase(Locale.ROOT).contains(q);
+    /**
+     * Lower a raw search-box query once per filter pass; pair with
+     * {@link #matchesNormalized}. Blank queries normalize to "" (match all).
+     */
+    public static String normalizeQuery(@Nullable String query) {
+        return query == null || query.isBlank() ? "" : query.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean matchesNormalized(Identifier id, String normalizedQuery) {
+        if (normalizedQuery.isEmpty()) return true;
+        String key = SEARCH_KEY_CACHE.computeIfAbsent(id, k ->
+                (k.toString() + "\n" + displayName(k)).toLowerCase(Locale.ROOT));
+        return key.contains(normalizedQuery);
     }
 
     /**
@@ -89,8 +102,11 @@ public final class SoundNames {
      */
     public static List<Identifier> allSoundIds() {
         if (allSoundIds == null) {
+            // Namespace-then-path matches the old toString order without
+            // allocating a string per comparison.
             allSoundIds = BuiltInRegistries.SOUND_EVENT.keySet().stream()
-                    .sorted(Comparator.comparing(Identifier::toString))
+                    .sorted(Comparator.comparing(Identifier::getNamespace)
+                            .thenComparing(Identifier::getPath))
                     .toList();
         }
         return allSoundIds;

@@ -5,12 +5,14 @@ import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.daqem.uilib.gui.widget.EditBoxWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -24,7 +26,6 @@ public class ListTabComponent extends EmptyComponent {
      */
     public static final int LIST_OFFSET = 26;
 
-    private static final int COLOR_EMPTY = 0xFFAAAAAA;
     private static final int RESET_ALL_CLICKS = 3;
     private static final long RESET_ALL_WINDOW_MILLIS = 5_000;
 
@@ -32,11 +33,16 @@ public class ListTabComponent extends EmptyComponent {
     private final SoundControlState.Tab tab;
     private final SoundListComponent list;
     private final ButtonWidget actionButton;
+    private final ConfirmClicks resetConfirm =
+            new ConfirmClicks(RESET_ALL_CLICKS, RESET_ALL_WINDOW_MILLIS, this::updateActionLabel);
 
     private int lastTweakRevision = -1;
     private int lastRecentRevision = -1;
-    private int resetClicksLeft = RESET_ALL_CLICKS;
-    private long lastResetClickMillis;
+    /**
+     * Ids currently shown, in order; rebuilding rows is skipped while this is
+     * unchanged (e.g. every tweak-revision bump during a slider drag).
+     */
+    private List<Identifier> lastRowIds = List.of();
 
     public ListTabComponent(int width, int height, SoundControlState state) {
         super(0, 0, width, height);
@@ -85,10 +91,7 @@ public class ListTabComponent extends EmptyComponent {
                 updateActionLabel();
             }
 
-            if (resetClicksLeft < RESET_ALL_CLICKS && System.currentTimeMillis() - lastResetClickMillis > RESET_ALL_WINDOW_MILLIS) {
-                resetClicksLeft = RESET_ALL_CLICKS;
-                updateActionLabel();
-            }
+            resetConfirm.tickTimeout();
         }
         if (tab == SoundControlState.Tab.RECENT && lastRecentRevision != RecentSounds.revision()) {
             lastRecentRevision = RecentSounds.revision();
@@ -109,26 +112,43 @@ public class ListTabComponent extends EmptyComponent {
                         : "Nothing edited yet. Sounds you change will show up here.";
             };
             guiGraphics.centeredText(Minecraft.getInstance().font, Component.literal(message), getTotalX() + getWidth() / 2,
-                    getTotalY() + LIST_OFFSET + list.getHeight() / 2 - 4, COLOR_EMPTY);
+                    getTotalY() + LIST_OFFSET + list.getHeight() / 2 - 4, UiColors.MUTED);
         }
     }
 
     private void rebuildRows() {
-        List<SoundEntryRow> rows = switch (tab) {
-            case RECENT -> state.recentFiltered().stream()
-                    .map(entry -> new SoundEntryRow(list.rowWidth(), entry.id(), state,
-                            () -> SoundNames.timeAgo(entry.lastPlayedMillis()), false))
-                    .toList();
-            case ALL -> state.allFiltered().stream()
-                    .map(id -> new SoundEntryRow(list.rowWidth(), id, state,
-                            () -> SoundNames.categoryOf(id), false))
-                    .toList();
-            case EDITED -> state.editedFiltered().stream()
-                    .map(id -> new SoundEntryRow(list.rowWidth(), id, state,
-                            () -> SoundTweaks.summaryFor(id), true))
-                    .toList();
-        };
-        list.setRows(rows);
+        switch (tab) {
+            case RECENT -> {
+                List<RecentSounds.Entry> entries = state.recentFiltered();
+                List<Identifier> ids = entries.stream().map(RecentSounds.Entry::id).toList();
+                if (ids.equals(lastRowIds)) return;
+                lastRowIds = ids;
+                // Entries are mutated in place by RecentSounds, so the meta
+                // supplier stays live even across skipped rebuilds.
+                list.setRows(entries.stream()
+                        .map(entry -> new SoundEntryRow(list.rowWidth(), entry.id(), state,
+                                () -> SoundNames.timeAgo(entry.lastPlayedMillis()), false))
+                        .toList());
+            }
+            case ALL -> {
+                List<Identifier> ids = state.allFiltered();
+                if (ids.equals(lastRowIds)) return;
+                lastRowIds = ids;
+                list.setRows(ids.stream()
+                        .map(id -> new SoundEntryRow(list.rowWidth(), id, state,
+                                () -> SoundNames.categoryOf(id), false))
+                        .toList());
+            }
+            case EDITED -> {
+                List<Identifier> ids = state.editedFiltered();
+                if (ids.equals(lastRowIds)) return;
+                lastRowIds = ids;
+                list.setRows(ids.stream()
+                        .map(id -> new SoundEntryRow(list.rowWidth(), id, state,
+                                () -> SoundTweaks.summaryFor(id), true))
+                        .toList());
+            }
+        }
     }
 
     private void onAction() {
@@ -144,15 +164,8 @@ public class ListTabComponent extends EmptyComponent {
                 rebuildRows();
             }
             case EDITED -> {
-                long now = System.currentTimeMillis();
-                if (now - lastResetClickMillis > RESET_ALL_WINDOW_MILLIS) {
-                    resetClicksLeft = RESET_ALL_CLICKS;
-                }
-                lastResetClickMillis = now;
-                resetClicksLeft--;
-                if (resetClicksLeft <= 0) {
+                if (resetConfirm.click()) {
                     SoundTweaks.resetAll();
-                    resetClicksLeft = RESET_ALL_CLICKS;
                 }
             }
         }
@@ -160,12 +173,13 @@ public class ListTabComponent extends EmptyComponent {
     }
 
     private void updateActionLabel() {
-        boolean resetArmed = resetClicksLeft < RESET_ALL_CLICKS;
+        boolean resetArmed = resetConfirm.isArmed();
+        int clicksLeft = resetConfirm.clicksLeft();
         actionButton.setMessage(Component.literal(switch (tab) {
             case RECENT -> RecentSounds.isPaused() ? "Resume" : "Pause";
             case ALL -> "Category: " + state.getCategory();
             case EDITED -> resetArmed
-                    ? "Sure? (" + resetClicksLeft + ")"
+                    ? "Sure? (" + clicksLeft + ")"
                     : "Reset all (" + SoundTweaks.editedCount() + ")";
         }));
         actionButton.setTooltip(Tooltip.create(Component.literal(switch (tab) {
@@ -174,7 +188,7 @@ public class ListTabComponent extends EmptyComponent {
                     : "Freeze this list so a sound you want to click stops jumping around. Sounds are still recorded while paused.";
             case ALL -> "Cycle which category of sounds is shown.";
             case EDITED -> resetArmed
-                    ? "Click " + resetClicksLeft + " more time" + (resetClicksLeft == 1 ? "" : "s")
+                    ? "Click " + clicksLeft + " more time" + (clicksLeft == 1 ? "" : "s")
                       + " to remove every tweak, including island overrides. This cannot be undone."
                     : "Remove every tweak, including island overrides. Requires " + RESET_ALL_CLICKS
                       + " clicks and cannot be undone.";

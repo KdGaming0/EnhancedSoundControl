@@ -17,7 +17,7 @@ public class SoundListComponent extends EmptyComponent {
 
     public SoundListComponent(int width, int height) {
         super(0, 0, width, height);
-        this.scroll = new ScrollContainerWidget(width, height, 1);
+        this.scroll = new CullingScrollWidget(width, height, 1);
         this.addWidget(scroll);
     }
 

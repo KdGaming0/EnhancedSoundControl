@@ -1,5 +1,5 @@
 # See https://stonecutter.kikugie.dev/wiki/config/properties#centralized-properties
-mod.id = "enhanced_sound_control"
+mod.id = "enhancedsoundcontrol"
 mod.name = "Enhanced Sound Control"
 mod.group = "com.github.kdgaming0"
 mod.version = "0.1.0"

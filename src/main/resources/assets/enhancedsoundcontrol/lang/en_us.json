@@ -20,6 +20,6 @@
   "enhancedsoundcontrol.midnightconfig.recentListSize.tooltip": "How many recently played sounds the Recent tab keeps.",
 
   "key.category.enhancedsoundcontrol.main": "Enhanced Sound Control",
-  "key.enhancedsoundcontrol.open_menu_modifier": "Open Menu Modifier (hold)",
+  "key.enhancedsoundcontrol.open_menu_modifier": "Extra key to hold, when Require modifier key option is enabled",
   "key.enhancedsoundcontrol.open_menu": "Open Sound Control Menu"
 }

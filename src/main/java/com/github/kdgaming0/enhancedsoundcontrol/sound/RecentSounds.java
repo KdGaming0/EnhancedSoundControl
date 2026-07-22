@@ -4,9 +4,10 @@ import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConf
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 /**
@@ -15,7 +16,11 @@ import java.util.List;
  */
 public final class RecentSounds {
 
-    private static final Deque<Entry> ENTRIES = new ArrayDeque<>();
+    /**
+     * Access-ordered so a re-played sound moves to the tail in O(1); the head
+     * is always the least recently played entry, which keeps eviction O(1) too.
+     */
+    private static final LinkedHashMap<Identifier, Entry> ENTRIES = new LinkedHashMap<>(64, 0.75F, true);
     private static boolean paused;
     private static int revision;
 
@@ -27,24 +32,20 @@ public final class RecentSounds {
      */
     public static void record(Identifier id, SoundSource source) {
         synchronized (ENTRIES) {
-            Entry existing = null;
-            for (Entry entry : ENTRIES) {
-                if (entry.id.equals(id)) {
-                    existing = entry;
-                    break;
-                }
-            }
+            Entry existing = ENTRIES.get(id);
             if (existing != null) {
-                ENTRIES.remove(existing);
                 existing.lastPlayedMillis = System.currentTimeMillis();
                 existing.playCount++;
-                ENTRIES.addFirst(existing);
             } else {
-                ENTRIES.addFirst(new Entry(id, source));
+                ENTRIES.put(id, new Entry(id, source));
             }
             int max = Math.max(1, EnhancedSoundControlConfig.recentListSize);
-            while (ENTRIES.size() > max) {
-                ENTRIES.removeLast();
+            if (ENTRIES.size() > max) {
+                Iterator<Entry> eldestFirst = ENTRIES.values().iterator();
+                while (ENTRIES.size() > max) {
+                    eldestFirst.next();
+                    eldestFirst.remove();
+                }
             }
             revision++;
         }
@@ -55,7 +56,9 @@ public final class RecentSounds {
      */
     public static List<Entry> snapshot() {
         synchronized (ENTRIES) {
-            return new ArrayList<>(ENTRIES);
+            List<Entry> entries = new ArrayList<>(ENTRIES.values());
+            Collections.reverse(entries);
+            return entries;
         }
     }
 

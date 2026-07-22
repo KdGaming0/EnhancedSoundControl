@@ -106,22 +106,25 @@ public final class SoundControlState {
     }
 
     public List<RecentSounds.Entry> recentFiltered() {
+        String query = SoundNames.normalizeQuery(searchQuery);
         return RecentSounds.snapshot().stream()
-                .filter(entry -> SoundNames.matchesQuery(entry.id(), searchQuery))
+                .filter(entry -> SoundNames.matchesNormalized(entry.id(), query))
                 .toList();
     }
 
     public List<Identifier> allFiltered() {
+        String query = SoundNames.normalizeQuery(searchQuery);
+        boolean allCategories = SoundNames.CATEGORY_ALL.equals(category);
         return SoundNames.allSoundIds().stream()
-                .filter(id -> SoundNames.CATEGORY_ALL.equals(category)
-                        || SoundNames.categoryOf(id).equals(category))
-                .filter(id -> SoundNames.matchesQuery(id, searchQuery))
+                .filter(id -> allCategories || SoundNames.categoryOf(id).equals(category))
+                .filter(id -> SoundNames.matchesNormalized(id, query))
                 .toList();
     }
 
     public List<Identifier> editedFiltered() {
+        String query = SoundNames.normalizeQuery(searchQuery);
         return SoundTweaks.editedIds().stream()
-                .filter(id -> SoundNames.matchesQuery(id, searchQuery))
+                .filter(id -> SoundNames.matchesNormalized(id, query))
                 .toList();
     }
 
