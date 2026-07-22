@@ -33,17 +33,14 @@ public class ListTabComponent extends EmptyComponent {
     private final SoundControlState.Tab tab;
     private final SoundListComponent list;
     private final ButtonWidget actionButton;
-    private final ConfirmClicks resetConfirm =
+    private int lastTweakRevision = -1;    private final ConfirmClicks resetConfirm =
             new ConfirmClicks(RESET_ALL_CLICKS, RESET_ALL_WINDOW_MILLIS, this::updateActionLabel);
-
-    private int lastTweakRevision = -1;
     private int lastRecentRevision = -1;
     /**
      * Ids currently shown, in order; rebuilding rows is skipped while this is
      * unchanged (e.g. every tweak-revision bump during a slider drag).
      */
     private List<Identifier> lastRowIds = List.of();
-
     public ListTabComponent(int width, int height, SoundControlState state) {
         super(0, 0, width, height);
         this.state = state;
@@ -123,8 +120,6 @@ public class ListTabComponent extends EmptyComponent {
                 List<Identifier> ids = entries.stream().map(RecentSounds.Entry::id).toList();
                 if (ids.equals(lastRowIds)) return;
                 lastRowIds = ids;
-                // Entries are mutated in place by RecentSounds, so the meta
-                // supplier stays live even across skipped rebuilds.
                 list.setRows(entries.stream()
                         .map(entry -> new SoundEntryRow(list.rowWidth(), entry.id(), state,
                                 () -> SoundNames.timeAgo(entry.lastPlayedMillis()), false))
@@ -194,4 +189,6 @@ public class ListTabComponent extends EmptyComponent {
                       + " clicks and cannot be undone.";
         })));
     }
+
+
 }

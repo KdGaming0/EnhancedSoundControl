@@ -19,11 +19,9 @@ public final class SoundControlState {
     private @Nullable Identifier selectedId;
     private String searchQuery = "";
     private String category = SoundNames.CATEGORY_ALL;
-    // The island the island-editor sheet is showing, or null when none is
-    // picked yet. Only meaningful while an island sheet is open; cleared when
-    // the sheet closes so nothing sticky leaks into normal (Everywhere) editing.
     private @Nullable String editorIsland;
     private Sheet sheet = Sheet.NONE;
+
     private SoundControlState() {
     }
 

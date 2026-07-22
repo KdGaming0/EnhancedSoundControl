@@ -11,11 +11,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -239,8 +235,6 @@ public final class SoundTweaks {
         lastChangeMillis = System.currentTimeMillis();
     }
 
-    // --- Persistence (debounced so slider drags don't hammer the disk) -----
-
     public static void load() {
         SoundTweaksIo.load();
     }
@@ -321,7 +315,6 @@ public final class SoundTweaks {
      * Base tweak plus island overrides for one sound. Pruned when fully default.
      */
     static final class Config {
-        // Read by the playback mixin off-thread, mutated by the GUI on the render thread.
         final Map<String, Tweak> islands = new ConcurrentHashMap<>();
         volatile Tweak base = DEFAULT;
 

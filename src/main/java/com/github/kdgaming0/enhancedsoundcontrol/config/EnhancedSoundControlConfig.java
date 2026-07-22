@@ -2,9 +2,6 @@ package com.github.kdgaming0.enhancedsoundcontrol.config;
 
 import eu.midnightdust.lib.config.MidnightConfig;
 
-/**
- * Mod settings, stored and edited by MidnightLib (config/enhancedsoundcontrol.json).
- */
 public class EnhancedSoundControlConfig extends MidnightConfig {
     public static final String CATEGORY_GENERAL = "general";
 

@@ -47,14 +47,10 @@ public class IslandEditorComponent extends EmptyComponent {
     private final ButtonWidget removeButton;
     private final ButtonWidget copyButton;
     private final ButtonWidget removeAllButton;
-
-    private final ConfirmClicks removeAllConfirm =
+    private boolean copyTooltipActive = false;    private final ConfirmClicks removeAllConfirm =
             new ConfirmClicks(REMOVE_ALL_CLICKS, REMOVE_ALL_WINDOW_MILLIS, this::updateRemoveAllLabel);
-
-    private boolean copyTooltipActive = false;
     private boolean widgetsVisible = true;
     private @Nullable String cachedTitle;
-
     public IslandEditorComponent(int width, int height, SoundControlState state,
                                  Runnable onDone, Runnable onCopyOpen) {
         super(0, 0, width, height);
@@ -114,7 +110,7 @@ public class IslandEditorComponent extends EmptyComponent {
     static List<String> orderedModes(@Nullable String here) {
         List<String> modes = SkyBlockIslands.allModes(SoundTweaks.allReferencedIslandModes());
         if (here != null && modes.remove(here)) {
-            modes.add(0, here);
+            modes.addFirst(here);
         }
         return modes;
     }
@@ -255,4 +251,6 @@ public class IslandEditorComponent extends EmptyComponent {
             IslandRows.drawSummary(guiGraphics, font, state.getSelectedId(), mode, x, width, textY);
         }
     }
+
+
 }

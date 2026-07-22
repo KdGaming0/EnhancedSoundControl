@@ -31,7 +31,6 @@ public class CopyIslandsComponent extends EmptyComponent {
     private final SoundControlState state;
     private final Set<String> chosen = new LinkedHashSet<>();
     private final ButtonWidget copyButton;
-    // The source scope can't change while this sheet is open.
     private @Nullable String cachedTitle;
 
     public CopyIslandsComponent(int width, int height, SoundControlState state, Runnable onClose) {

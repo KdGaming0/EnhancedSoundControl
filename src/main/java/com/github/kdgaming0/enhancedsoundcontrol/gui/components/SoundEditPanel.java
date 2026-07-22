@@ -37,8 +37,6 @@ public class SoundEditPanel extends EmptyComponent {
 
     private boolean widgetsVisible = true;
 
-    // Header strings/widths are rebuilt only when the tweak revision or the
-    // selection changes; everything else is drawn from these caches per frame.
     private int lastRevision = -1;
     private @Nullable Identifier lastCachedId;
     private String cachedName = "";

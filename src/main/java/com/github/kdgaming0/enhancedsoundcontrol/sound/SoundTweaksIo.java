@@ -2,11 +2,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.sound;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 
@@ -24,9 +20,9 @@ import java.util.TreeMap;
  * (debounced); this class only reads and writes the file.
  *
  * <p>Format v2:
- *   { "islandNames": { "mode": "Display Name" },
- *     "sounds": { "ns:path": { "volume": 70, "frequency": 100,
- *                              "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } } }
+ * { "islandNames": { "mode": "Display Name" },
+ * "sounds": { "ns:path": { "volume": 70, "frequency": 100,
+ * "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } } }
  * Legacy (v1) files are a flat { "ns:path": { "volume", "frequency" } } map
  * and load as base-only tweaks.
  */

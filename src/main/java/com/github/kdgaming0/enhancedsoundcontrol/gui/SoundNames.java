@@ -102,8 +102,6 @@ public final class SoundNames {
      */
     public static List<Identifier> allSoundIds() {
         if (allSoundIds == null) {
-            // Namespace-then-path matches the old toString order without
-            // allocating a string per comparison.
             allSoundIds = BuiltInRegistries.SOUND_EVENT.keySet().stream()
                     .sorted(Comparator.comparing(Identifier::getNamespace)
                             .thenComparing(Identifier::getPath))

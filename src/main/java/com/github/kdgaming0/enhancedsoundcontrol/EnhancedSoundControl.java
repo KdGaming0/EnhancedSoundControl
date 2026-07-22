@@ -32,19 +32,16 @@ public class EnhancedSoundControl implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         MidnightConfig.init(MOD_ID, EnhancedSoundControlConfig.class);
-        // Learned island names persist inside the tweaks file, so learning must
-        // mark it dirty; wired here to keep hypixel free of a sound dependency.
+
         SkyBlockIslands.setOnLearned(SoundTweaks::islandNamesChanged);
         SoundTweaks.load();
         HypixelLocation.init();
 
-        // Vanilla notifies SoundEventListeners for every sound that starts playing.
         ClientLifecycleEvents.CLIENT_STARTED.register(client ->
                 client.getSoundManager().addListener((instance, soundSet, range) ->
                         RecentSounds.record(instance.getIdentifier(), instance.getSource())));
 
         // Two-key combo to open the menu: hold the modifier key, then press the open key.
-        // Both halves are separate KeyMappings so each stays rebindable in the vanilla Controls screen.
         KeyMapping.Category keyCategory =
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         KeyMapping openMenuModifier = KeyMappingHelper.registerKeyMapping(new KeyMapping(

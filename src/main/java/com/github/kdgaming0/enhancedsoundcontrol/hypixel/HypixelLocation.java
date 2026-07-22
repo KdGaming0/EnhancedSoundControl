@@ -26,7 +26,6 @@ public final class HypixelLocation {
     }
 
     public static void init() {
-        // HM API sends the registration packet itself upon joining Hypixel.
         HypixelNetworking.registerToEvents(Util.make(new Object2IntOpenHashMap<>(),
                 map -> map.put(LocationUpdateS2CPacket.ID, 1)));
 

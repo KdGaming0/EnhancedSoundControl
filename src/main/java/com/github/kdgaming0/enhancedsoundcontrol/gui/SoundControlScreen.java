@@ -162,9 +162,6 @@ public class SoundControlScreen extends AbstractScreen {
      * Vanilla screen chrome: header/footer fills, separators and the tiled list background.
      */
     private final class Chrome extends AbstractComponent {
-
-        // Identifier construction validates every character; resolve the six
-        // possible textures once instead of per frame.
         private static final Identifier HEADER_SEP =
                 Identifier.withDefaultNamespace("textures/gui/header_separator.png");
         private static final Identifier HEADER_SEP_INWORLD =

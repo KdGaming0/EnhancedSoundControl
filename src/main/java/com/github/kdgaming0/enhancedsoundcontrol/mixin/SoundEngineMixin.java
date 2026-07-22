@@ -78,8 +78,7 @@ public abstract class SoundEngineMixin {
         if (!EnhancedSoundControlConfig.modEnabled) {
             return vanilla;
         }
-        // Test previews play at the exact volume the sliders show, regardless
-        // of which island the player is standing on.
+        // Test previews play at the exact volume the sliders show, regardless of which island the player is standing on.
         if (SoundTweaks.isPreview(instance)) {
             return vanilla * (SoundTweaks.previewVolume() / 100.0F);
         }
