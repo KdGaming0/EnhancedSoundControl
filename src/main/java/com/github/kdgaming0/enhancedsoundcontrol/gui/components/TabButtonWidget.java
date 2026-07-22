@@ -7,7 +7,9 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Tab button drawn with vanilla's widget/tab* sprites, matching modern vanilla tab bars. */
+/**
+ * Tab button drawn with vanilla's widget/tab* sprites, matching modern vanilla tab bars.
+ */
 public class TabButtonWidget extends ButtonWidget {
 
     private static final Identifier[] SPRITES = {
@@ -35,13 +37,11 @@ public class TabButtonWidget extends ButtonWidget {
         var font = Minecraft.getInstance().font;
         int centerX = getX() + getWidth() / 2;
         int textY = getY() + (getHeight() - font.lineHeight) / 2 + (selected ? 0 : 2);
-        guiGraphics.centeredText(font, getMessage(), centerX, textY,
-                selected ? 0xFFFFFFFF : 0xFFDDDDDD);
+        guiGraphics.centeredText(font, getMessage(), centerX, textY, selected ? 0xFFFFFFFF : 0xFFDDDDDD);
 
         if (selected) {
             int labelWidth = font.width(getMessage());
-            guiGraphics.fill(centerX - labelWidth / 2 - 1, textY + font.lineHeight + 1,
-                    centerX + labelWidth / 2 + 1, textY + font.lineHeight + 2, 0xFFFFFFFF);
+            guiGraphics.fill(centerX - labelWidth / 2 - 1, textY + font.lineHeight + 1, centerX + labelWidth / 2 + 1, textY + font.lineHeight + 2, 0xFFFFFFFF);
         }
     }
 }

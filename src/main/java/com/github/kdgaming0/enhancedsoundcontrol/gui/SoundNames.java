@@ -1,6 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui;
 
-import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
+import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,20 +13,22 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Presentation helpers for turning raw sound event ids into readable text. */
+/**
+ * Presentation helpers for turning raw sound event ids into readable text.
+ */
 public final class SoundNames {
 
+    public static final String CATEGORY_ALL = "All";
+    public static final List<String> CATEGORIES = List.of(CATEGORY_ALL, "Blocks", "Entities", "Items", "Music", "UI", "Ambient", "Other");
     private static final Map<Identifier, String> DISPLAY_CACHE = new ConcurrentHashMap<>();
     private static List<Identifier> allSoundIds;
-
-    public static final String CATEGORY_ALL = "All";
-    public static final List<String> CATEGORIES =
-            List.of(CATEGORY_ALL, "Blocks", "Entities", "Items", "Music", "UI", "Ambient", "Other");
 
     private SoundNames() {
     }
 
-    /** Prefers the vanilla subtitle ("Creeper hisses"); falls back to a prettified path. Render thread only. */
+    /**
+     * Prefers the vanilla subtitle ("Creeper hisses"); falls back to a prettified path. Render thread only.
+     */
     public static String displayName(Identifier id) {
         return DISPLAY_CACHE.computeIfAbsent(id, SoundNames::computeDisplayName);
     }
@@ -46,21 +48,25 @@ public final class SoundNames {
         StringBuilder sb = new StringBuilder();
         for (String word : tail.split("[._]")) {
             if (word.isEmpty()) continue;
-            if (sb.length() > 0) sb.append(' ');
+            if (!sb.isEmpty()) sb.append(' ');
             sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
-        return sb.length() > 0 ? sb.toString() : path;
+        return !sb.isEmpty() ? sb.toString() : path;
     }
 
-    /** Id text for display, honoring the "strip minecraft:" setting. */
+    /**
+     * Id text for display, honoring the "strip minecraft:" setting.
+     */
     public static String idForDisplay(Identifier id) {
-        if (ModConfig.stripMinecraftNamespace && "minecraft".equals(id.getNamespace())) {
+        if (EnhancedSoundControlConfig.stripMinecraftNamespace && "minecraft".equals(id.getNamespace())) {
             return id.getPath();
         }
         return id.toString();
     }
 
-    /** Path-based heuristic; sound events carry no SoundSource until play time. */
+    /**
+     * Path-based heuristic; sound events carry no SoundSource until play time.
+     */
     public static String categoryOf(Identifier id) {
         String path = id.getPath();
         if (path.startsWith("block.")) return "Blocks";
@@ -78,7 +84,9 @@ public final class SoundNames {
         return id.toString().contains(q) || displayName(id).toLowerCase(Locale.ROOT).contains(q);
     }
 
-    /** Every registered sound event id, sorted. Cached; the registry is frozen by menu time. */
+    /**
+     * Every registered sound event id, sorted. Cached; the registry is frozen by menu time.
+     */
     public static List<Identifier> allSoundIds() {
         if (allSoundIds == null) {
             allSoundIds = BuiltInRegistries.SOUND_EVENT.keySet().stream()

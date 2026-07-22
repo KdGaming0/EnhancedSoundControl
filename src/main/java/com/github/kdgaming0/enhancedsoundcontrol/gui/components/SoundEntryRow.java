@@ -35,8 +35,7 @@ public class SoundEntryRow extends AbstractComponent {
     private final RowHitBox hitBox;
     private final String displayName;
 
-    public SoundEntryRow(int width, Identifier id, SoundControlState state,
-                         Supplier<String> metaSupplier, boolean showResetButton) {
+    public SoundEntryRow(int width, Identifier id, SoundControlState state, Supplier<String> metaSupplier, boolean showResetButton) {
         super(0, 0, width, ROW_HEIGHT);
         this.id = id;
         this.state = state;
@@ -44,20 +43,17 @@ public class SoundEntryRow extends AbstractComponent {
         this.rightInset = showResetButton ? 50 : 0;
         this.displayName = SoundNames.displayName(id);
 
-        this.hitBox = new RowHitBox(0, 0, width - this.rightInset, ROW_HEIGHT,
-                button -> state.select(id));
+        this.hitBox = new RowHitBox(0, 0, width - this.rightInset, ROW_HEIGHT, button -> state.select(id));
         this.hitBox.setTooltip(Tooltip.create(Component.literal(id.toString())));
         this.addWidget(hitBox);
 
         if (showResetButton) {
-            this.addWidget(new ButtonWidget(width - 46, 2, 44, 18,
-                    Component.literal("Reset"), button -> SoundTweaks.reset(id)));
+            this.addWidget(new ButtonWidget(width - 46, 2, 44, 18, Component.literal("Reset"), button -> SoundTweaks.reset(id)));
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                                   float partialTick, int parentWidth, int parentHeight) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick, int parentWidth, int parentHeight) {
         Font font = Minecraft.getInstance().font;
         int x = getTotalX();
         int y = getTotalY();
@@ -95,7 +91,9 @@ public class SoundEntryRow extends AbstractComponent {
         }
     }
 
-    /** Invisible button that provides hover/click/focus/tooltip for the whole row. */
+    /**
+     * Invisible button that provides hover/click/focus/tooltip for the whole row.
+     */
     private static class RowHitBox extends ButtonWidget {
 
         RowHitBox(int x, int y, int width, int height, OnPress onPress) {
@@ -104,7 +102,6 @@ public class SoundEntryRow extends AbstractComponent {
 
         @Override
         protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-            // Intentionally blank: the row draws itself.
         }
     }
 }

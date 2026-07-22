@@ -1,17 +1,24 @@
 {
-  "enhancedsoundcontrol.midnightconfig.title": "Enhanced Sound Control Settings",
+  "enhancedsoundcontrol.midnightconfig.title": "§lEnhanced Sound Control Settings",
+
   "enhancedsoundcontrol.midnightconfig.modEnabled": "Mod enabled",
   "enhancedsoundcontrol.midnightconfig.modEnabled.tooltip": "Master switch for all sound control.",
+
   "enhancedsoundcontrol.midnightconfig.liveUpdateRecentList": "Live-update recent list",
   "enhancedsoundcontrol.midnightconfig.liveUpdateRecentList.tooltip": "When off, the Recent tab stops refreshing (recording continues).",
+
   "enhancedsoundcontrol.midnightconfig.stripMinecraftNamespace": "Strip \"minecraft:\" prefix",
   "enhancedsoundcontrol.midnightconfig.stripMinecraftNamespace.tooltip": "Hide the \"minecraft:\" namespace in sound names.",
+
   "enhancedsoundcontrol.midnightconfig.reRollLoopingSounds": "Re-roll looping sounds",
   "enhancedsoundcontrol.midnightconfig.reRollLoopingSounds.tooltip": "Off: looping sounds roll their frequency check once at start.\nOn: re-queued looping sounds re-roll every cycle.",
+
   "enhancedsoundcontrol.midnightconfig.requireModifierKey": "Require modifier key for menu hotkey",
   "enhancedsoundcontrol.midnightconfig.requireModifierKey.tooltip": "On: the menu opens only while the modifier key is held.\nOff: the open key alone opens the menu.",
+
   "enhancedsoundcontrol.midnightconfig.recentListSize": "Recent list size",
   "enhancedsoundcontrol.midnightconfig.recentListSize.tooltip": "How many recently played sounds the Recent tab keeps.",
+
   "key.category.enhancedsoundcontrol.main": "Enhanced Sound Control",
   "key.enhancedsoundcontrol.open_menu_modifier": "Open Menu Modifier (hold)",
   "key.enhancedsoundcontrol.open_menu": "Open Sound Control Menu"

@@ -40,21 +40,18 @@ public class SoundEditPanel extends EmptyComponent {
     private final ButtonWidget resetButton;
     private final @Nullable ButtonWidget islandButton;
 
+    private final int buttonRowStart;
+
     private int lastSeenRevision = -1;
     private @Nullable Identifier lastSyncedId;
     private boolean widgetsVisible = true;
-
-    /** The footer height the screen should reserve; taller on SkyBlock for the island row. */
-    public static int panelHeight() {
-        return HypixelLocation.isOnSkyBlock() ? BASE_HEIGHT + SCOPE_ROW_HEIGHT : BASE_HEIGHT;
-    }
 
     public SoundEditPanel(int width, SoundControlState state, Runnable onIslandEditorOpen) {
         super(0, 0, width, panelHeight());
         this.state = state;
 
         boolean skyBlock = HypixelLocation.isOnSkyBlock();
-        int slidersY = skyBlock ? 34 + SCOPE_ROW_HEIGHT : 34;
+        int slidersY = 34;
 
         int half = (width - 4) / 2;
         this.volumeSlider = new PercentSlider(0, slidersY, half, 20, "Volume",
@@ -63,15 +60,21 @@ public class SoundEditPanel extends EmptyComponent {
         this.frequencySlider = new PercentSlider(width - half, slidersY, half, 20, "Frequency",
                 0, SoundTweaks.MAX_FREQUENCY, SoundTweaks.DEFAULT_FREQUENCY, true,
                 percent -> applySlidersToStore());
-        this.testButton = new SilentButton(width - 126, 6, 60, 20,
-                Component.literal("Test"), button -> {
-            Identifier selected = state.getSelectedId();
-            if (selected != null) SoundTweaks.preview(selected, volumeSlider.getPercent());
-        });
-        this.resetButton = new ButtonWidget(width - 62, 6, 62, 20,
+
+        final int gap = 4;
+        int cursor = width;
+
+        cursor -= 55;
+        this.resetButton = new ButtonWidget(cursor, 6, 55, 20,
                 Component.literal("Reset"), button -> {
             Identifier selected = state.getSelectedId();
             if (selected != null) SoundTweaks.resetScoped(selected, null);
+        });
+        cursor -= 55 + gap;
+        this.testButton = new SilentButton(cursor, 6, 55, 20,
+                Component.literal("Test"), button -> {
+            Identifier selected = state.getSelectedId();
+            if (selected != null) SoundTweaks.preview(selected, volumeSlider.getPercent());
         });
 
         this.addWidget(volumeSlider);
@@ -82,15 +85,16 @@ public class SoundEditPanel extends EmptyComponent {
         volumeSlider.setTooltip(Tooltip.create(Component.literal(
                 "How loud this sound plays. 100% is vanilla, up to 200% amplifies it, 0% mutes it.")));
         frequencySlider.setTooltip(Tooltip.create(Component.literal(
-                "Chance for the sound to play at all. 100% plays every time, 50% skips about half, 0% never plays.")));
+                "Chance for the sound to play at all. 100% plays every time, 50% skips half, 0% never plays.")));
         testButton.setTooltip(Tooltip.create(Component.literal(
-                "Play this sound once at the volume shown above (ignores frequency).")));
+                "Play this sound once at the volume you set (ignores frequency).")));
         resetButton.setTooltip(Tooltip.create(Component.literal(skyBlock
                 ? "Reset the Everywhere values back to defaults. Island overrides are kept; remove them in the island editor."
                 : "Reset this sound back to defaults.")));
 
         if (skyBlock) {
-            this.islandButton = new ButtonWidget(0, 30, 150, 20,
+            cursor -= 120 + gap;
+            this.islandButton = new ButtonWidget(cursor, 6, 120, 20,
                     Component.literal("Edit per island"), button -> onIslandEditorOpen.run());
             this.islandButton.setTooltip(Tooltip.create(Component.literal(
                     "Give this sound different values on specific SkyBlock islands. "
@@ -100,11 +104,28 @@ public class SoundEditPanel extends EmptyComponent {
         } else {
             this.islandButton = null;
         }
+
+        this.buttonRowStart = cursor;
+    }
+
+    /**
+     * The footer height the screen should reserve; taller on SkyBlock for the island row.
+     */
+    public static int panelHeight() {
+        return BASE_HEIGHT;
+    }
+
+    /**
+     * The islands with an override, e.g. "Hub" or "3 islands".
+     */
+    private static String overrideHint(Set<String> overrides) {
+        return overrides.size() == 1
+                ? SkyBlockIslands.displayName(overrides.iterator().next())
+                : overrides.size() + " islands";
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
-                                   float partialTick, int parentWidth, int parentHeight) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick, int parentWidth, int parentHeight) {
         int x = getTotalX();
         int y = getTotalY();
         int width = getWidth();
@@ -134,14 +155,14 @@ public class SoundEditPanel extends EmptyComponent {
         }
 
         Font font = Minecraft.getInstance().font;
-        int textMaxWidth = width - 136;
+        int textMaxWidth = buttonRowStart - 10;
         String name = font.plainSubstrByWidth(SoundNames.displayName(selected), textMaxWidth);
         guiGraphics.text(font, name, x, y + 7, COLOR_NAME, true);
 
-        // Both markers stay warning-colored so an island override is never a
-        // surprise ("why is this sound so quiet on Hub?").
         int markerX = x + font.width(name);
-        if (!SoundTweaks.get(selected).isDefault()) {
+        boolean modified = !SoundTweaks.get(selected).isDefault();
+        resetButton.active = modified;
+        if (modified) {
             String marker = " *modified";
             guiGraphics.text(font, marker, markerX, y + 7, COLOR_MODIFIED, true);
             markerX += font.width(marker);
@@ -153,13 +174,6 @@ public class SoundEditPanel extends EmptyComponent {
 
         String subline = SoundNames.idForDisplay(selected) + " · " + SoundNames.categoryOf(selected);
         guiGraphics.text(font, font.plainSubstrByWidth(subline, textMaxWidth), x, y + 19, COLOR_SUBTITLE, true);
-    }
-
-    /** The islands with an override, e.g. "Hub" or "3 islands". */
-    private static String overrideHint(Set<String> overrides) {
-        return overrides.size() == 1
-                ? SkyBlockIslands.displayName(overrides.iterator().next())
-                : overrides.size() + " islands";
     }
 
     private void applySlidersToStore() {

@@ -1,5 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui;
 
+import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
@@ -8,56 +9,35 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** Single source of truth for the screen; shared so it survives reopening the menu. */
+/**
+ * Single source of truth for the screen; shared so it survives reopening the menu.
+ */
 public final class SoundControlState {
 
     private static final SoundControlState INSTANCE = new SoundControlState();
-
-    public static SoundControlState shared() {
-        return INSTANCE;
-    }
-
-    private SoundControlState() {
-    }
-
-    public enum Tab {
-        RECENT("Recent"),
-        ALL("All Sounds"),
-        EDITED("Edited");
-
-        private final String label;
-
-        Tab(String label) {
-            this.label = label;
-        }
-
-        public String label() {
-            return label;
-        }
-    }
-
-    /** What the list area is showing: the sound list, the island editor, or the copy sheet. */
-    public enum Sheet {
-        NONE,
-        ISLAND_EDITOR,
-        COPY_PICKER
-    }
-
     private Tab tab = Tab.RECENT;
     private @Nullable Identifier selectedId;
     private String searchQuery = "";
     private String category = SoundNames.CATEGORY_ALL;
-
     // The island the island-editor sheet is showing, or null when none is
     // picked yet. Only meaningful while an island sheet is open; cleared when
     // the sheet closes so nothing sticky leaks into normal (Everywhere) editing.
     private @Nullable String editorIsland;
     private Sheet sheet = Sheet.NONE;
+    private SoundControlState() {
+    }
 
-    /** Called once per screen open; drops state that must not leak between contexts. */
+    public static SoundControlState shared() {
+        return INSTANCE;
+    }
+
+    /**
+     * Called once per screen open; drops state that must not leak between contexts.
+     */
     public void onScreenOpened() {
         sheet = Sheet.NONE;
         editorIsland = null;
+        RecentSounds.setPaused(!EnhancedSoundControlConfig.liveUpdateRecentList);
     }
 
     public Tab getTab() {
@@ -79,7 +59,9 @@ public final class SoundControlState {
         setSheet(Sheet.NONE);
     }
 
-    /** The island the island editor is editing, or null when none is selected yet. */
+    /**
+     * The island the island editor is editing, or null when none is selected yet.
+     */
     public @Nullable String getEditorIsland() {
         return editorIsland;
     }
@@ -88,7 +70,9 @@ public final class SoundControlState {
         this.editorIsland = island;
     }
 
-    /** Label for the copy sheet's source scope, e.g. "Everywhere" or "Dwarven Mines". */
+    /**
+     * Label for the copy sheet's source scope, e.g. "Everywhere" or "Dwarven Mines".
+     */
     public String editorIslandLabel() {
         return editorIsland == null ? "Everywhere" : SkyBlockIslands.displayName(editorIsland);
     }
@@ -139,5 +123,30 @@ public final class SoundControlState {
         return SoundTweaks.editedIds().stream()
                 .filter(id -> SoundNames.matchesQuery(id, searchQuery))
                 .toList();
+    }
+
+    public enum Tab {
+        RECENT("Recent"),
+        ALL("All Sounds"),
+        EDITED("Edited");
+
+        private final String label;
+
+        Tab(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /**
+     * What the list area is showing: the sound list, the island editor, or the copy sheet.
+     */
+    public enum Sheet {
+        NONE,
+        ISLAND_EDITOR,
+        COPY_PICKER
     }
 }

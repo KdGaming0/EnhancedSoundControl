@@ -78,7 +78,9 @@ public class CopyIslandsComponent extends EmptyComponent {
                 IslandEditorComponent.COLOR_TITLE, true);
     }
 
-    /** One checkable destination island. */
+    /**
+     * One checkable destination island.
+     */
     private final class CopyRow extends AbstractComponent {
 
         private static final int ROW_HEIGHT = SoundEntryRow.ROW_HEIGHT;

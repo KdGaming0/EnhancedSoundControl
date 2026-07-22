@@ -3,7 +3,6 @@ package com.github.kdgaming0.enhancedsoundcontrol.gui.components;
 import com.daqem.uilib.gui.component.EmptyComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.daqem.uilib.gui.widget.EditBoxWidget;
-import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
@@ -15,10 +14,14 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** One list tab (Recent / All Sounds / Edited): search box, action button, sound list. */
+/**
+ * One list tab (Recent / All Sounds / Edited): search box, action button, sound list.
+ */
 public class ListTabComponent extends EmptyComponent {
 
-    /** Where the list (and the screen's tiled list background) starts inside the tab. */
+    /**
+     * Where the list (and the screen's tiled list background) starts inside the tab.
+     */
     public static final int LIST_OFFSET = 26;
 
     private static final int COLOR_EMPTY = 0xFFAAAAAA;
@@ -61,8 +64,7 @@ public class ListTabComponent extends EmptyComponent {
         });
         this.addWidget(searchBox);
 
-        this.actionButton = new ButtonWidget(width - buttonWidth, 0, buttonWidth, 20,
-                Component.empty(), button -> onAction());
+        this.actionButton = new ButtonWidget(width - buttonWidth, 0, buttonWidth, 20, Component.empty(), button -> onAction());
         updateActionLabel();
         this.addWidget(actionButton);
 
@@ -82,28 +84,31 @@ public class ListTabComponent extends EmptyComponent {
                 rebuildRows();
                 updateActionLabel();
             }
-            // Disarm the reset-all confirmation once the click window lapses.
-            if (resetClicksLeft < RESET_ALL_CLICKS
-                    && System.currentTimeMillis() - lastResetClickMillis > RESET_ALL_WINDOW_MILLIS) {
+
+            if (resetClicksLeft < RESET_ALL_CLICKS && System.currentTimeMillis() - lastResetClickMillis > RESET_ALL_WINDOW_MILLIS) {
                 resetClicksLeft = RESET_ALL_CLICKS;
                 updateActionLabel();
             }
         }
         if (tab == SoundControlState.Tab.RECENT && lastRecentRevision != RecentSounds.revision()) {
             lastRecentRevision = RecentSounds.revision();
-            if (!RecentSounds.isPaused() && ModConfig.liveUpdateRecentList) {
+            if (!RecentSounds.isPaused()) {
                 rebuildRows();
             }
         }
 
         if (list.isEmpty()) {
+            boolean searching = !state.getSearchQuery().isBlank();
             String message = switch (tab) {
-                case RECENT -> "No sounds yet. Play the game and sounds will appear here.";
+                case RECENT -> searching
+                        ? "No recent sounds match your search."
+                        : "No sounds yet. Play the game and sounds will appear here.";
                 case ALL -> "No sounds match your search.";
-                case EDITED -> "Nothing edited yet. Sounds you change will show up here.";
+                case EDITED -> searching
+                        ? "No edited sounds match your search."
+                        : "Nothing edited yet. Sounds you change will show up here.";
             };
-            guiGraphics.centeredText(Minecraft.getInstance().font, Component.literal(message),
-                    getTotalX() + getWidth() / 2,
+            guiGraphics.centeredText(Minecraft.getInstance().font, Component.literal(message), getTotalX() + getWidth() / 2,
                     getTotalY() + LIST_OFFSET + list.getHeight() / 2 - 4, COLOR_EMPTY);
         }
     }

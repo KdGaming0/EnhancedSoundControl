@@ -6,11 +6,7 @@ import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.component.EmptyComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
-import com.github.kdgaming0.enhancedsoundcontrol.gui.components.CopyIslandsComponent;
-import com.github.kdgaming0.enhancedsoundcontrol.gui.components.IslandEditorComponent;
-import com.github.kdgaming0.enhancedsoundcontrol.gui.components.ListTabComponent;
-import com.github.kdgaming0.enhancedsoundcontrol.gui.components.SoundEditPanel;
-import com.github.kdgaming0.enhancedsoundcontrol.gui.components.TabButtonWidget;
+import com.github.kdgaming0.enhancedsoundcontrol.gui.components.*;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
@@ -22,7 +18,9 @@ import net.minecraft.resources.Identifier;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Full-screen sound menu styled like modern vanilla in-world screens. */
+/**
+ * Full-screen sound menu styled like modern vanilla in-world screens.
+ */
 public class SoundControlScreen extends AbstractScreen {
 
     private static final int HEADER_HEIGHT = 24;
@@ -65,9 +63,10 @@ public class SoundControlScreen extends AbstractScreen {
         this.addComponent(new Chrome());
         buildTabButtons();
 
-        this.addWidget(new ButtonWidget(this.width - 98, 2, 70, 20,
+        ButtonWidget settingsButton = new ButtonWidget(this.width - 98, 2, 70, 20,
                 Component.literal("Settings"), button -> Minecraft.getInstance().setScreen(
-                MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID))));
+                MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID)));
+        this.addWidget(settingsButton);
         ButtonWidget closeButton = new ButtonWidget(this.width - 24, 2, 20, 20,
                 Component.literal("\u2715"), button -> this.onClose());
         closeButton.setTooltip(Tooltip.create(Component.literal("Close")));
@@ -90,13 +89,11 @@ public class SoundControlScreen extends AbstractScreen {
 
     @Override
     public boolean isPauseScreen() {
-        // The menu must stay open (and live-updating) while the game runs.
         return false;
     }
 
     @Override
     public void removed() {
-        // Covers Done, Esc and being replaced by another screen alike.
         SoundTweaks.saveIfDirty();
         super.removed();
     }
@@ -139,7 +136,9 @@ public class SoundControlScreen extends AbstractScreen {
         rebuildContent();
     }
 
-    /** The copy sheet returns to the island editor it was opened from, not the sound list. */
+    /**
+     * The copy sheet returns to the island editor it was opened from, not the sound list.
+     */
     private void backToIslandEditor() {
         state.setSheet(SoundControlState.Sheet.ISLAND_EDITOR);
         rebuildContent();
@@ -159,7 +158,9 @@ public class SoundControlScreen extends AbstractScreen {
         contentHost.positionUpdated();
     }
 
-    /** Vanilla screen chrome: header/footer fills, separators and the tiled list background. */
+    /**
+     * Vanilla screen chrome: header/footer fills, separators and the tiled list background.
+     */
     private final class Chrome extends AbstractComponent {
 
         Chrome() {

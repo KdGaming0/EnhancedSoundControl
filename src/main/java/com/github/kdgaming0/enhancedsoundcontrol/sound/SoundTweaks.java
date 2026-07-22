@@ -3,11 +3,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.sound;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -23,12 +19,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Per-sound tweaks (volume 0-200%, frequency 0-100%): a base ("Everywhere")
@@ -59,56 +50,25 @@ public final class SoundTweaks {
     private SoundTweaks() {
     }
 
-    /** Immutable tweak values; the constructor clamps out-of-range input. */
-    public record Tweak(int volume, int frequency) {
-        public Tweak {
-            volume = Mth.clamp(volume, 0, MAX_VOLUME);
-            frequency = Mth.clamp(frequency, 0, MAX_FREQUENCY);
-        }
-
-        public boolean isDefault() {
-            return volume == DEFAULT_VOLUME && frequency == DEFAULT_FREQUENCY;
-        }
-
-        public boolean isMuted() {
-            return volume == 0 || frequency == 0;
-        }
-
-        /** Inline summary for list rows, e.g. "Vol 70% · Freq 10%". Empty when default. */
-        public String summarize() {
-            if (isDefault()) return "";
-            if (isMuted()) return "Muted";
-            String vol = volume != DEFAULT_VOLUME ? "Vol " + volume + "%" : "";
-            String freq = frequency != DEFAULT_FREQUENCY ? "Freq " + frequency + "%" : "";
-            return vol.isEmpty() || freq.isEmpty() ? vol + freq : vol + " · " + freq;
-        }
-    }
-
-    /** Base tweak plus island overrides for one sound. Pruned when fully default. */
-    private static final class Config {
-        Tweak base = DEFAULT;
-        final Map<String, Tweak> islands = new LinkedHashMap<>();
-
-        boolean isEmpty() {
-            return base.isDefault() && islands.isEmpty();
-        }
-    }
-
-    // --- Store -------------------------------------------------------------
-
-    /** The base ("Everywhere") tweak. */
+    /**
+     * The base ("Everywhere") tweak.
+     */
     public static Tweak get(Identifier id) {
         Config config = TWEAKS.get(id);
         return config == null ? DEFAULT : config.base;
     }
 
-    /** The tweak for one scope; mode == null means the base scope. */
+    /**
+     * The tweak for one scope; mode == null means the base scope.
+     */
     public static Tweak getScoped(Identifier id, @Nullable String mode) {
         Config config = TWEAKS.get(id);
         if (config == null) return DEFAULT;
         if (mode == null) return config.base;
         return config.islands.getOrDefault(mode, DEFAULT);
     }
+
+    // --- Store -------------------------------------------------------------
 
     /**
      * What the playback hook applies right now, honoring the player's current
@@ -127,7 +87,9 @@ public final class SoundTweaks {
         return config.base.isDefault() ? null : config.base;
     }
 
-    /** What a target's sliders should show: the island's override if it has one, else the base. */
+    /**
+     * What a target's sliders should show: the island's override if it has one, else the base.
+     */
     public static Tweak resolveForTarget(Identifier id, @Nullable String mode) {
         if (mode != null && islandModes(id).contains(mode)) {
             return getScoped(id, mode);
@@ -152,20 +114,26 @@ public final class SoundTweaks {
         return TWEAKS.size();
     }
 
-    /** Island modes that have an override for this sound. */
+    /**
+     * Island modes that have an override for this sound.
+     */
     public static Set<String> islandModes(Identifier id) {
         Config config = TWEAKS.get(id);
         return config == null ? Set.of() : new LinkedHashSet<>(config.islands.keySet());
     }
 
-    /** Every island mode referenced by any saved tweak (keeps stale islands selectable). */
+    /**
+     * Every island mode referenced by any saved tweak (keeps stale islands selectable).
+     */
     public static Set<String> allReferencedIslandModes() {
         Set<String> modes = new LinkedHashSet<>();
         TWEAKS.values().forEach(config -> modes.addAll(config.islands.keySet()));
         return modes;
     }
 
-    /** Edited-tab row summary, e.g. "Vol 70% · 2 islands". */
+    /**
+     * Edited-tab row summary, e.g. "Vol 70% · 2 islands".
+     */
     public static String summaryFor(Identifier id) {
         Config config = TWEAKS.get(id);
         if (config == null) return "";
@@ -177,12 +145,16 @@ public final class SoundTweaks {
         return base.isEmpty() ? islands : base + " · " + islands;
     }
 
-    /** Bumped on every real change so UI components can dirty-check cheaply. */
+    /**
+     * Bumped on every real change so UI components can dirty-check cheaply.
+     */
     public static int revision() {
         return revision;
     }
 
-    /** Writes one scope; mode == null writes the base scope. Default values delete the scope. */
+    /**
+     * Writes one scope; mode == null writes the base scope. Default values delete the scope.
+     */
     public static void setScoped(Identifier id, @Nullable String mode, Tweak tweak) {
         if (tweak.isDefault()) {
             resetScoped(id, mode);
@@ -199,7 +171,9 @@ public final class SoundTweaks {
         }
     }
 
-    /** Removes one scope; mode == null resets the base scope but keeps island overrides. */
+    /**
+     * Removes one scope; mode == null resets the base scope but keeps island overrides.
+     */
     public static void resetScoped(Identifier id, @Nullable String mode) {
         Config config = TWEAKS.get(id);
         if (config == null) return;
@@ -214,7 +188,9 @@ public final class SoundTweaks {
         if (removed) changed();
     }
 
-    /** Removes the sound entirely: base tweak and every island override. */
+    /**
+     * Removes the sound entirely: base tweak and every island override.
+     */
     public static void reset(Identifier id) {
         if (TWEAKS.remove(id) != null) {
             changed();
@@ -228,20 +204,24 @@ public final class SoundTweaks {
         }
     }
 
-    /** Called (possibly off-thread) when SkyBlockIslands learns a new island name. */
+    /**
+     * Removes every island override for this sound; the base ("Everywhere") tweak is kept.
+     */
+    public static void resetAllIslands(Identifier id) {
+        Config config = TWEAKS.get(id);
+        if (config == null || config.islands.isEmpty()) return;
+        config.islands.clear();
+        if (config.isEmpty()) TWEAKS.remove(id);
+        changed();
+    }
+
+    /**
+     * Called (possibly off-thread) when SkyBlockIslands learns a new island name.
+     */
     public static void islandNamesChanged() {
         dirty = true;
         lastChangeMillis = System.currentTimeMillis();
     }
-
-    // --- Persistence (debounced so slider drags don't hammer the disk) -----
-    //
-    // Format v2:
-    //   { "islandNames": { "mode": "Display Name" },
-    //     "sounds": { "ns:path": { "volume": 70, "frequency": 100,
-    //                              "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } } }
-    // Legacy (v1) files are a flat { "ns:path": { "volume", "frequency" } } map
-    // and load as base-only tweaks.
 
     public static void load() {
         if (!Files.exists(FILE)) return;
@@ -277,14 +257,27 @@ public final class SoundTweaks {
         }
     }
 
-    /** Missing fields fall back to defaults rather than 0 (which would mean muted). */
+    // --- Persistence (debounced so slider drags don't hammer the disk) -----
+    //
+    // Format v2:
+    //   { "islandNames": { "mode": "Display Name" },
+    //     "sounds": { "ns:path": { "volume": 70, "frequency": 100,
+    //                              "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } } }
+    // Legacy (v1) files are a flat { "ns:path": { "volume", "frequency" } } map
+    // and load as base-only tweaks.
+
+    /**
+     * Missing fields fall back to defaults rather than 0 (which would mean muted).
+     */
     private static Tweak readTweak(JsonObject json) {
         int volume = json.has("volume") ? json.get("volume").getAsInt() : DEFAULT_VOLUME;
         int frequency = json.has("frequency") ? json.get("frequency").getAsInt() : DEFAULT_FREQUENCY;
         return new Tweak(volume, frequency);
     }
 
-    /** Called every client tick; flushes once changes have settled. */
+    /**
+     * Called every client tick; flushes once changes have settled.
+     */
     public static void tick() {
         if (dirty && System.currentTimeMillis() - lastChangeMillis >= SETTLE_MILLIS) {
             save();
@@ -336,12 +329,6 @@ public final class SoundTweaks {
         lastChangeMillis = System.currentTimeMillis();
     }
 
-    /** Gson target for the islandNames map. */
-    private static final class StringMap extends LinkedHashMap<String, String> {
-    }
-
-    // --- Previews (the edit panel's Test button) ---------------------------
-
     /**
      * Plays a sound once at the given volume, skipping the frequency gate so
      * Test always makes a sound. The instance stays referenced (not cleared)
@@ -361,5 +348,54 @@ public final class SoundTweaks {
 
     public static int previewVolume() {
         return previewVolume;
+    }
+
+    // --- Previews (the edit panel's Test button) ---------------------------
+
+    /**
+     * Immutable tweak values; the constructor clamps out-of-range input.
+     */
+    public record Tweak(int volume, int frequency) {
+        public Tweak {
+            volume = Mth.clamp(volume, 0, MAX_VOLUME);
+            frequency = Mth.clamp(frequency, 0, MAX_FREQUENCY);
+        }
+
+        public boolean isDefault() {
+            return volume == DEFAULT_VOLUME && frequency == DEFAULT_FREQUENCY;
+        }
+
+        public boolean isMuted() {
+            return volume == 0 || frequency == 0;
+        }
+
+        /**
+         * Inline summary for list rows, e.g. "Vol 70% · Freq 10%". Empty when default.
+         */
+        public String summarize() {
+            if (isDefault()) return "";
+            if (isMuted()) return "Muted";
+            String vol = volume != DEFAULT_VOLUME ? "Vol " + volume + "%" : "";
+            String freq = frequency != DEFAULT_FREQUENCY ? "Freq " + frequency + "%" : "";
+            return vol.isEmpty() || freq.isEmpty() ? vol + freq : vol + " · " + freq;
+        }
+    }
+
+    /**
+     * Base tweak plus island overrides for one sound. Pruned when fully default.
+     */
+    private static final class Config {
+        final Map<String, Tweak> islands = new LinkedHashMap<>();
+        Tweak base = DEFAULT;
+
+        boolean isEmpty() {
+            return base.isDefault() && islands.isEmpty();
+        }
+    }
+
+    /**
+     * Gson target for the islandNames map.
+     */
+    private static final class StringMap extends LinkedHashMap<String, String> {
     }
 }

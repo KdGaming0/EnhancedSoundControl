@@ -1,6 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.mixin;
 
-import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
+import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -33,16 +33,23 @@ import java.util.concurrent.ThreadLocalRandom;
 @Mixin(SoundEngine.class)
 public abstract class SoundEngineMixin {
 
-    /** Frequency roll results for looping sounds, keyed by instance identity; entries vanish when the sound is GC'd. */
+    /**
+     * Frequency roll results for looping sounds, keyed by instance identity; entries vanish when the sound is GC'd.
+     */
     @Unique
-    private static final Map<SoundInstance, Boolean> enhancedsoundcontrol$LOOP_ROLL_CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<SoundInstance, Boolean> enhancedsoundcontrol$LOOP_ROLL_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    @Unique
+    private static boolean enhancedsoundcontrol$roll(int frequencyPercent) {
+        if (frequencyPercent >= SoundTweaks.MAX_FREQUENCY) return true;
+        if (frequencyPercent <= 0) return false;
+        return ThreadLocalRandom.current().nextInt(100) < frequencyPercent;
+    }
 
     @Inject(method = "play", at = @At("HEAD"), cancellable = true)
-    private void enhancedsoundcontrol$gateFrequency(SoundInstance instance,
-                                                    CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+    private void enhancedsoundcontrol$gateFrequency(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         // Previews skip the frequency gate so the Test button always makes a sound.
-        if (!ModConfig.modEnabled || SoundTweaks.isPreview(instance)) {
+        if (!EnhancedSoundControlConfig.modEnabled || SoundTweaks.isPreview(instance)) {
             return;
         }
         SoundTweaks.Tweak tweak = SoundTweaks.getEffective(instance.getIdentifier());
@@ -51,7 +58,7 @@ public abstract class SoundEngineMixin {
         }
 
         boolean playIt;
-        if (instance.isLooping() && !ModConfig.reRollLoopingSounds) {
+        if (instance.isLooping() && !EnhancedSoundControlConfig.reRollLoopingSounds) {
             // Roll once per instance so a looping sound keeps its result for its lifetime.
             playIt = enhancedsoundcontrol$LOOP_ROLL_CACHE.computeIfAbsent(instance,
                     key -> enhancedsoundcontrol$roll(tweak.frequency()));
@@ -64,17 +71,11 @@ public abstract class SoundEngineMixin {
         }
     }
 
-    @WrapOperation(
-            method = {
-                    "play",
-                    "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F"
-            },
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
-    private float enhancedsoundcontrol$scaleVolume(SoundEngine engine, float volume, SoundSource source,
-                                                   Operation<Float> original, SoundInstance instance) {
+    @WrapOperation(method = {"play", "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F"},
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
+    private float enhancedsoundcontrol$scaleVolume(SoundEngine engine, float volume, SoundSource source, Operation<Float> original, SoundInstance instance) {
         float vanilla = original.call(engine, volume, source);
-        if (!ModConfig.modEnabled) {
+        if (!EnhancedSoundControlConfig.modEnabled) {
             return vanilla;
         }
         // Test previews play at the exact volume the sliders show, regardless
@@ -87,12 +88,5 @@ public abstract class SoundEngineMixin {
             return vanilla;
         }
         return vanilla * (tweak.volume() / 100.0F);
-    }
-
-    @Unique
-    private static boolean enhancedsoundcontrol$roll(int frequencyPercent) {
-        if (frequencyPercent >= SoundTweaks.MAX_FREQUENCY) return true;
-        if (frequencyPercent <= 0) return false;
-        return ThreadLocalRandom.current().nextInt(100) < frequencyPercent;
     }
 }

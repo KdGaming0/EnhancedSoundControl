@@ -6,7 +6,9 @@ import com.daqem.uilib.gui.widget.ScrollContainerWidget;
 
 import java.util.List;
 
-/** Vertical scroll list of rows; preserves scroll position across rebuilds. */
+/**
+ * Vertical scroll list of rows; preserves scroll position across rebuilds.
+ */
 public class SoundListComponent extends EmptyComponent {
 
     private static final int SCROLLBAR_RESERVE = 8;
@@ -19,7 +21,9 @@ public class SoundListComponent extends EmptyComponent {
         this.addWidget(scroll);
     }
 
-    /** Replaces all rows, keeping the current scroll position when possible. */
+    /**
+     * Replaces all rows, keeping the current scroll position when possible.
+     */
     public void setRows(List<? extends IComponent> rows) {
         double previousScroll = scroll.scrollAmount();
         scroll.clearComponents();
@@ -28,7 +32,9 @@ public class SoundListComponent extends EmptyComponent {
         positionUpdated();
     }
 
-    /** Width rows should use so they stay clear of the scrollbar. */
+    /**
+     * Width rows should use so they stay clear of the scrollbar.
+     */
     public int rowWidth() {
         return getWidth() - SCROLLBAR_RESERVE;
     }

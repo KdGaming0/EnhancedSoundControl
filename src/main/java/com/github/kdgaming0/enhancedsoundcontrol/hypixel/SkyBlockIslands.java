@@ -3,12 +3,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.hypixel;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -19,8 +14,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SkyBlockIslands {
 
-    /** Built-in islands in menu order. Mode keys are what hyevent:location reports. */
+    /**
+     * Built-in islands in menu order. Mode keys are what hyevent:location reports.
+     */
     private static final Map<String, String> BUILT_IN = new LinkedHashMap<>();
+    /**
+     * Modes learned from location packets this session or loaded from disk.
+     */
+    private static final Map<String, String> LEARNED = new ConcurrentHashMap<>();
 
     static {
         BUILT_IN.put("dynamic", "Private Island");
@@ -46,13 +47,12 @@ public final class SkyBlockIslands {
         BUILT_IN.put("instanced", "Kuudra");
     }
 
-    /** Modes learned from location packets this session or loaded from disk. */
-    private static final Map<String, String> LEARNED = new ConcurrentHashMap<>();
-
     private SkyBlockIslands() {
     }
 
-    /** Called from the network thread for every SkyBlock location update. */
+    /**
+     * Called from the network thread for every SkyBlock location update.
+     */
     public static void learn(String mode, String mapName) {
         if (BUILT_IN.containsKey(mode)) return;
         if (!mapName.equals(LEARNED.put(mode, mapName))) {
@@ -92,7 +92,9 @@ public final class SkyBlockIslands {
         }
     }
 
-    /** "crystal_hollows" -> "Crystal Hollows" for modes we have no name for. */
+    /**
+     * "crystal_hollows" -> "Crystal Hollows" for modes we have no name for.
+     */
     private static String prettify(String mode) {
         StringBuilder sb = new StringBuilder();
         for (String word : mode.split("_")) {

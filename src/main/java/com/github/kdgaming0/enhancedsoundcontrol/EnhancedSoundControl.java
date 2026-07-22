@@ -1,6 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol;
 
-import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
+import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlScreen;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
@@ -20,7 +20,9 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Client entry point: config init, recent-sound recording, tweak persistence, /soundcontrol. */
+/**
+ * Client entry point: config init, recent-sound recording, tweak persistence, /soundcontrol.
+ */
 public class EnhancedSoundControl implements ClientModInitializer {
 
     public static final String MOD_ID = "enhancedsoundcontrol";
@@ -28,7 +30,7 @@ public class EnhancedSoundControl implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        MidnightConfig.init(MOD_ID, ModConfig.class);
+        MidnightConfig.init(MOD_ID, EnhancedSoundControlConfig.class);
         SoundTweaks.load();
         HypixelLocation.init();
 
@@ -51,7 +53,7 @@ public class EnhancedSoundControl implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SoundTweaks.tick();
             while (openMenu.consumeClick()) {
-                if (!ModConfig.requireModifierKey || openMenuModifier.isDown()) {
+                if (!EnhancedSoundControlConfig.requireModifierKey || openMenuModifier.isDown()) {
                     Minecraft.getInstance().setScreen(new SoundControlScreen());
                 }
             }

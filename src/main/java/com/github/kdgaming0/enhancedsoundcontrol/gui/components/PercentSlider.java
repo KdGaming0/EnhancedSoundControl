@@ -27,8 +27,7 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
 
     private boolean syncing;
 
-    public PercentSlider(int x, int y, int width, int height, String label,
-                         int min, int max, int initial, boolean mutedAtMin, IntConsumer onChange) {
+    public PercentSlider(int x, int y, int width, int height, String label, int min, int max, int initial, boolean mutedAtMin, IntConsumer onChange) {
         super(x, y, width, height, Component.empty(), 0.0);
         this.label = label;
         this.min = min;
