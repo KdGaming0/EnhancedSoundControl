@@ -12,7 +12,7 @@
 
 # Enhanced Sound Control
 
-**Precise control over every sound in the game — per-sound volume slider from 0–200%, adjustable play frequency, all from one searchable menu.**
+**Precise control over every sound in the game — per-sound volume slider from 0–200%, adjustable play frequency, all from one searchable menu. Press ***K*** or do ***/soundcontrol*** in chat to open the menu**
 </div>
 
 ## Features
@@ -24,7 +24,7 @@ Set any sound's volume between **0% and 200%**. Quiet sounds you keep missing ca
 Thin out repetitive sounds without silencing them completely. At **70% frequency** a sound only plays 70% of the time; at **0%** it's muted entirely. Perfect for sounds that are fine in small doses but annoying when spammed.
 
 ### Recent Sounds Tab
-A live feed of every sound event as it plays, newest first, with play counts and how long ago it fired. Hear something annoying? Open the menu and it's right at the top, ready to edit. The list can be paused while you work — recording keeps going in the background.
+A live feed of every sound event as it plays, newest first, with play counts and how long ago it fired. Hear something annoying? Open the menu with **K** or **/soundcontrol** and it's right at the top, ready to edit.
 
 ### All Sounds Tab
 Browse and search every registered sound event in the game, with a category filter — **Blocks, Entities, Items, Music, UI, Ambient, and Other**. Sounds are shown with their vanilla subtitle names ("Creeper hisses") so you don't have to decode raw ids.
@@ -33,10 +33,10 @@ Browse and search every registered sound event in the game, with a category filt
 Everything you've tweaked in one place, with a summary of each change ("Vol 70% · Freq 10%"). Reset sounds individually, or clear them all at once.
 
 ### Edit Panel
-Select any sound to get **Volume** and **Frequency** sliders, a **Test** button that previews the sound with your volume tweak applied, and a **Reset** button. The menu is styled after modern vanilla screens, doesn't pause the game, and stays live while it updates. Changes save automatically.
+Select any sound to get **Volume** and **Frequency** sliders, a **Test** button that previews the sound with your volume tweak applied, and a **Reset** button. The menu is styled after modern vanilla screens and changes save automatically.
 
 ### Per-Island Overrides (Hypixel SkyBlock)
-On Hypixel SkyBlock, any sound can additionally have **different values on specific islands** — for example, mute block breaking sounds in the Garden while keeping them normal everywhere else.
+On Hypixel SkyBlock, any sound can additionally have **different values on specific islands** — for example, mute block-breaking sounds in the Garden while keeping them normal everywhere else.
 
 How it works:
 
@@ -68,12 +68,12 @@ Per-sound tweaks (including island overrides) are stored separately in `config/e
 
 1. Install Minecraft with **Fabric Loader** for 26.1+.
 2. Download the latest `.jar` from [Modrinth](https://modrinth.com/mod/enhanced-sound-control/versions).
-3. Place **Fabric API** and **UI Lib** in your `mods` folder. MidnightLib and HM-API are bundled inside the Enhanced Sound Control jar — no separate downloads needed.
-4. Launch the game and run `/soundcontrol` or press K.
+3. Place **Fabric API** and **UI Lib** in your `mods` folder toghter with the Enhanced Sound Control jar. MidnightLib and HM-API are bundled inside the Enhanced Sound Control jar — no separate downloads needed.
+4. Launch the game and run `/soundcontrol` or press K to open the edit menu.
 
 ## Support & Community
 
-Found a bug or have a feature request? Come say hi.
+Found a bug, have a feature request, or just want to say hi.
 
 [![Chat with us on Discord](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/social/discord-plural_vector.svg)](https://discord.gg/FCPP2WPZ3U)
 [![Join Fluxer](https://img.shields.io/badge/Join-Fluxer-5865F2?style=flat-square)](https://fluxer.gg/3jJy9cp6)
