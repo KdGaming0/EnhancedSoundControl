@@ -2,6 +2,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.sound;
 
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -37,8 +38,8 @@ public final class SoundTweaks {
     private static int revision;
     private static volatile boolean dirty;
     private static volatile long lastChangeMillis;
-    private static @Nullable SoundInstance previewInstance;
-    private static int previewVolume = DEFAULT_VOLUME;
+    private static volatile @Nullable SoundInstance previewInstance;
+    private static volatile int previewVolume = DEFAULT_VOLUME;
 
     private SoundTweaks() {
     }
@@ -145,8 +146,8 @@ public final class SoundTweaks {
         if (config.islands.isEmpty()) return base;
         String islands = config.islands.size() == 1
                 ? SkyBlockIslands.displayName(config.islands.keySet().iterator().next())
-                : config.islands.size() + " islands";
-        return base.isEmpty() ? islands : base + " · " + islands;
+                : Lang.get("island.count", config.islands.size());
+        return base.isEmpty() ? islands : Lang.get("summary.join", base, islands);
     }
 
     /**
@@ -304,10 +305,10 @@ public final class SoundTweaks {
          */
         public String summarize() {
             if (isDefault()) return "";
-            if (isMuted()) return "Muted";
-            String vol = volume != DEFAULT_VOLUME ? "Vol " + volume + "%" : "";
-            String freq = frequency != DEFAULT_FREQUENCY ? "Freq " + frequency + "%" : "";
-            return vol.isEmpty() || freq.isEmpty() ? vol + freq : vol + " · " + freq;
+            if (isMuted()) return Lang.get("summary.muted");
+            String vol = volume != DEFAULT_VOLUME ? Lang.get("summary.volume", volume) : "";
+            String freq = frequency != DEFAULT_FREQUENCY ? Lang.get("summary.frequency", frequency) : "";
+            return vol.isEmpty() || freq.isEmpty() ? vol + freq : Lang.get("summary.join", vol, freq);
         }
     }
 

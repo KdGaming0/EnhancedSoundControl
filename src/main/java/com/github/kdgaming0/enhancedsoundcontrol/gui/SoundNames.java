@@ -1,6 +1,7 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui;
 
 import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConfig;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import com.github.kdgaming0.enhancedsoundcontrol.util.TextUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -20,8 +21,13 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SoundNames {
 
-    public static final String CATEGORY_ALL = "All";
-    public static final List<String> CATEGORIES = List.of(CATEGORY_ALL, "Blocks", "Entities", "Items", "Music", "UI", "Ambient", "Other");
+    /**
+     * Category keys are stable internal identifiers, not display text — they are
+     * compared with equals() to drive the All-tab filter. Run them through
+     * {@link #categoryLabel} before drawing.
+     */
+    public static final String CATEGORY_ALL = "all";
+    public static final List<String> CATEGORIES = List.of(CATEGORY_ALL, "blocks", "entities", "items", "music", "ui", "ambient", "other");
     private static final Map<Identifier, String> DISPLAY_CACHE = new ConcurrentHashMap<>();
     /**
      * Pre-lowered "id\ndisplay name" per sound, so filtering ~2000 ids per
@@ -70,16 +76,24 @@ public final class SoundNames {
 
     /**
      * Path-based heuristic; sound events carry no SoundSource until play time.
+     * Returns a stable category key, not display text.
      */
     public static String categoryOf(Identifier id) {
         String path = id.getPath();
-        if (path.startsWith("block.")) return "Blocks";
-        if (path.startsWith("entity.")) return "Entities";
-        if (path.startsWith("item.")) return "Items";
-        if (path.startsWith("music.") || path.startsWith("music_disc.")) return "Music";
-        if (path.startsWith("ui.") || path.startsWith("gui.")) return "UI";
-        if (path.startsWith("weather.") || path.startsWith("ambient.") || path.startsWith("event.")) return "Ambient";
-        return "Other";
+        if (path.startsWith("block.")) return "blocks";
+        if (path.startsWith("entity.")) return "entities";
+        if (path.startsWith("item.")) return "items";
+        if (path.startsWith("music.") || path.startsWith("music_disc.")) return "music";
+        if (path.startsWith("ui.") || path.startsWith("gui.")) return "ui";
+        if (path.startsWith("weather.") || path.startsWith("ambient.") || path.startsWith("event.")) return "ambient";
+        return "other";
+    }
+
+    /**
+     * Translated label for a category key from {@link #CATEGORIES}.
+     */
+    public static String categoryLabel(String categoryKey) {
+        return Lang.get("category." + categoryKey);
     }
 
     /**
@@ -112,11 +126,11 @@ public final class SoundNames {
 
     public static String timeAgo(long playedAtMillis) {
         long seconds = Math.max(0, (System.currentTimeMillis() - playedAtMillis) / 1000);
-        if (seconds < 5) return "now";
-        if (seconds < 60) return seconds + "s";
+        if (seconds < 5) return Lang.get("time.now");
+        if (seconds < 60) return Lang.get("time.seconds", seconds);
         long minutes = seconds / 60;
-        if (minutes < 60) return minutes + "m";
+        if (minutes < 60) return Lang.get("time.minutes", minutes);
         long hours = minutes / 60;
-        return hours < 24 ? hours + "h" : (hours / 24) + "d";
+        return hours < 24 ? Lang.get("time.hours", hours) : Lang.get("time.days", hours / 24);
     }
 }

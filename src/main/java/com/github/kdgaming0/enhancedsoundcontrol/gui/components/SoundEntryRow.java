@@ -6,6 +6,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -43,7 +44,7 @@ public class SoundEntryRow extends AbstractComponent {
         this.addWidget(hitBox);
 
         if (showResetButton) {
-            this.addWidget(new ButtonWidget(width - 46, 2, 44, 18, Component.literal("Reset"), button -> SoundTweaks.reset(id)));
+            this.addWidget(new ButtonWidget(width - 46, 2, 44, 18, Lang.text("panel.reset"), button -> SoundTweaks.reset(id)));
         }
     }
 

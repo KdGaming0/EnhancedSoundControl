@@ -7,10 +7,10 @@ import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundControlState;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -38,13 +38,13 @@ public class CopyIslandsComponent extends EmptyComponent {
         this.state = state;
 
         this.copyButton = new ButtonWidget(width - 124, 0, 60, 20,
-                Component.literal("Copy"), button -> {
+                Lang.text("copy.confirm"), button -> {
             confirmCopy();
             onClose.run();
         });
         this.addWidget(copyButton);
         this.addWidget(new ButtonWidget(width - 60, 0, 60, 20,
-                Component.literal("Cancel"), button -> onClose.run()));
+                Lang.text("copy.cancel"), button -> onClose.run()));
 
         SoundListComponent list = new SoundListComponent(width,
                 height - IslandEditorComponent.HEADER_HEIGHT);
@@ -76,7 +76,7 @@ public class CopyIslandsComponent extends EmptyComponent {
         Font font = Minecraft.getInstance().font;
         if (cachedTitle == null) {
             cachedTitle = font.plainSubstrByWidth(
-                    "Copy the " + state.editorIslandLabel() + " values to:", getWidth() - 134);
+                    Lang.get("copy.title", state.editorIslandLabel()), getWidth() - 134);
         }
         guiGraphics.text(font, cachedTitle, getTotalX(), getTotalY() + 6, UiColors.TITLE, true);
     }

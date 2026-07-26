@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Enhanced Sound Control — a Fabric client mod for Minecraft giving per-sound-event volume (0–200%), play-frequency (0–100% chance to play), and full mute, editable live from an in-game menu (`/soundcontrol`, or the `K` keybind — optionally gated behind a held Alt via `requireModifierKey`). Adds optional per-SkyBlock-island overrides on Hypixel via HM API location packets.
+Enhanced Sound Control — a Fabric client mod for Minecraft giving per-sound-event volume (0–200%), play-frequency (0–100% chance to play), and full mute, editable live from an in-game menu (`/soundcontrol`, or the `N` keybind — optionally gated behind a held Alt via `requireModifierKey`). Adds optional per-SkyBlock-island overrides on Hypixel via HM API location packets.
 
 ## Build system: Stonecutter multi-version
 
@@ -61,6 +61,8 @@ Island-scoping contract (previously in a since-deleted `island-scope-spec.md`; n
 
 Shared GUI helpers, so new code doesn't re-grow the duplication: `UiColors` (ARGB constants), `ConfirmClicks` (the triple-click "Sure? (n)" state machine), `IslandRows` (island name + "(here)" + override-summary row drawing), `util/TextUtil.titleCaseWords`, `SoundNames` (display names, plus `normalizeQuery`/`matchesNormalized` — the cached search path; don't lowercase per-id in a filter loop).
 
+**Localization**: all user-facing text lives in `assets/enhancedsoundcontrol/lang/en_us.json`. Go through `util/Lang` — `Lang.text(key, args)` for anything taking a `Component`, `Lang.get(key, args)` only where a raw String is needed for measuring/truncation; both prefix `enhancedsoundcontrol.gui.`. **Don't add `Component.literal` with English text.** Two literals are intentional: the raw sound-id row tooltip and the `✕` close glyph. Note that `SoundNames.CATEGORIES`/`categoryOf` return stable lowercase *keys* that drive the All-tab filter by `equals()` — translate them only at draw time via `SoundNames.categoryLabel`, and likewise `SoundControlState.Tab` holds a key, not a label. Literal `%` in a lang string must be written `%%`.
+
 **Config**: two independent systems — `config/EnhancedSoundControlConfig` (MidnightLib-backed, user-facing toggles like `modEnabled`, `reRollLoopingSounds`, `requireModifierKey`, live-editable via Mod Menu, stored at `config/enhancedsoundcontrol.json`) vs. `sound/SoundTweaks`' own JSON file (per-sound data, not exposed through MidnightLib).
 
 **Threading**: `getEffective` is read from sound-engine threads, `HypixelLocation`/`SkyBlockIslands` are written from the network thread, and the GUI writes from the render thread. `SoundTweaks`' maps are `ConcurrentHashMap` and its mutable scalars `volatile` for that reason — don't swap them back to plain `HashMap`/fields.
@@ -73,7 +75,7 @@ Shared GUI helpers, so new code doesn't re-grow the duplication: `UiColors` (ARG
 - **MidnightLib** — settings framework; bundled/embedded in the built jar (`include(...)` in `build.gradle.kts`), not a runtime-only dependency.
 - **HM API** (`net.azureaaron:hm-api`) — Hypixel Mod API client; also embedded. This is what makes SkyBlock island detection possible without server-side support.
 - **fabric.mod.json is templated** — placeholders like `${id}`, `${version}`, `${minecraft}`, `${uilib}` are expanded by the `processResources` task from Stonecutter properties; don't hand-edit resolved values into the checked-in template file. (`processResources` also runs `expand` over `*.mixins.json`, so `$`/`${` in those files is meaningful.)
-- `src/main/resources/enhancedsoundcontrol.ct` is a **classTweaker** (`classTweaker v2 official`) wired through loom's `accessWidenerPath`; it's currently empty of entries.
+- There is **no classTweaker / access widener** — the mod needs no widened access. An empty `enhancedsoundcontrol.ct` used to be wired through loom's `accessWidenerPath` and `fabric.mod.json`; it was removed as dead config. Re-add both wirings together if one is ever needed.
 
 ## graphify
 

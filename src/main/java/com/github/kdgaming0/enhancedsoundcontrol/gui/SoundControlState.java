@@ -4,6 +4,8 @@ import com.github.kdgaming0.enhancedsoundcontrol.config.EnhancedSoundControlConf
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -72,7 +74,7 @@ public final class SoundControlState {
      * Label for the copy sheet's source scope, e.g. "Everywhere" or "Dwarven Mines".
      */
     public String editorIslandLabel() {
-        return editorIsland == null ? "Everywhere" : SkyBlockIslands.displayName(editorIsland);
+        return editorIsland == null ? Lang.get("island.everywhere") : SkyBlockIslands.displayName(editorIsland);
     }
 
     public Sheet getSheet() {
@@ -127,18 +129,18 @@ public final class SoundControlState {
     }
 
     public enum Tab {
-        RECENT("Recent"),
-        ALL("All Sounds"),
-        EDITED("Edited");
+        RECENT("tab.recent"),
+        ALL("tab.all"),
+        EDITED("tab.edited");
 
-        private final String label;
+        private final String translationKey;
 
-        Tab(String label) {
-            this.label = label;
+        Tab(String translationKey) {
+            this.translationKey = translationKey;
         }
 
-        public String label() {
-            return label;
+        public Component label() {
+            return Lang.text(translationKey);
         }
     }
 

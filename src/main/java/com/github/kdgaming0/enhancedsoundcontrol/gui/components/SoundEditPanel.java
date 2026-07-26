@@ -8,11 +8,11 @@ import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +42,7 @@ public class SoundEditPanel extends EmptyComponent {
     private String cachedName = "";
     private int cachedNameWidth;
     private boolean cachedModified;
+    private String cachedModifiedText = "";
     private int cachedModifiedWidth;
     private String cachedOverridesText = "";
     private String cachedSubline = "";
@@ -58,7 +59,7 @@ public class SoundEditPanel extends EmptyComponent {
 
         cursor -= 55;
         this.resetButton = new ButtonWidget(cursor, 6, 55, 20,
-                Component.literal("Reset"), button -> {
+                Lang.text("panel.reset"), button -> {
             Identifier selected = state.getSelectedId();
             if (selected != null) SoundTweaks.resetScoped(selected, null);
         });
@@ -75,18 +76,14 @@ public class SoundEditPanel extends EmptyComponent {
         this.addWidget(sliders.testButton);
         this.addWidget(resetButton);
 
-        resetButton.setTooltip(Tooltip.create(Component.literal(skyBlock
-                ? "Reset the Everywhere values back to defaults. Island overrides are kept; remove them in the island editor."
-                : "Reset this sound back to defaults.")));
+        resetButton.setTooltip(Tooltip.create(Lang.text(
+                skyBlock ? "panel.reset.tooltip.skyblock" : "panel.reset.tooltip")));
 
         if (skyBlock) {
             cursor -= 120 + gap;
             this.islandButton = new ButtonWidget(cursor, 6, 120, 20,
-                    Component.literal("Edit per island"), button -> onIslandEditorOpen.run());
-            this.islandButton.setTooltip(Tooltip.create(Component.literal(
-                    "Give this sound different values on specific SkyBlock islands. "
-                            + "The sliders below always change the Everywhere values; "
-                            + "islands with an override ignore those and use their own.")));
+                    Lang.text("panel.per_island"), button -> onIslandEditorOpen.run());
+            this.islandButton.setTooltip(Tooltip.create(Lang.text("panel.per_island.tooltip")));
             this.addWidget(islandButton);
         } else {
             this.islandButton = null;
@@ -108,7 +105,7 @@ public class SoundEditPanel extends EmptyComponent {
     private static String overrideHint(Set<String> overrides) {
         return overrides.size() == 1
                 ? SkyBlockIslands.displayName(overrides.iterator().next())
-                : overrides.size() + " islands";
+                : Lang.get("island.count", overrides.size());
     }
 
     @Override
@@ -121,7 +118,7 @@ public class SoundEditPanel extends EmptyComponent {
         if (selected == null) {
             setWidgetsVisible(false);
             guiGraphics.centeredText(Minecraft.getInstance().font,
-                    Component.literal("Select a sound above to edit it."),
+                    Lang.text("panel.empty"),
                     x + width / 2, y + getHeight() / 2 - 4, UiColors.MUTED);
             return;
         }
@@ -140,7 +137,7 @@ public class SoundEditPanel extends EmptyComponent {
         int markerX = x + cachedNameWidth;
         resetButton.active = cachedModified;
         if (cachedModified) {
-            guiGraphics.text(font, " *modified", markerX, y + 7, UiColors.ACCENT, true);
+            guiGraphics.text(font, cachedModifiedText, markerX, y + 7, UiColors.ACCENT, true);
             markerX += cachedModifiedWidth;
         }
         if (!cachedOverridesText.isEmpty()) {
@@ -154,16 +151,19 @@ public class SoundEditPanel extends EmptyComponent {
         cachedName = font.plainSubstrByWidth(SoundNames.displayName(selected), textMaxWidth);
         cachedNameWidth = font.width(cachedName);
         cachedModified = !SoundTweaks.get(selected).isDefault();
-        cachedModifiedWidth = cachedModified ? font.width(" *modified") : 0;
+        cachedModifiedText = cachedModified ? Lang.get("panel.modified") : "";
+        cachedModifiedWidth = cachedModified ? font.width(cachedModifiedText) : 0;
 
         Set<String> overrides = SoundTweaks.islandModes(selected);
-        cachedOverridesText = overrides.isEmpty() ? "" : " *edited on " + overrideHint(overrides);
+        cachedOverridesText = overrides.isEmpty() ? "" : Lang.get("panel.edited_on", overrideHint(overrides));
         if (islandButton != null) {
-            islandButton.setMessage(Component.literal(overrides.isEmpty()
-                    ? "Edit per island" : "Edit per island (" + overrides.size() + ")"));
+            islandButton.setMessage(overrides.isEmpty()
+                    ? Lang.text("panel.per_island")
+                    : Lang.text("panel.per_island.count", overrides.size()));
         }
 
-        String subline = SoundNames.idForDisplay(selected) + " · " + SoundNames.categoryOf(selected);
+        String subline = Lang.get("panel.subline", SoundNames.idForDisplay(selected),
+                SoundNames.categoryLabel(SoundNames.categoryOf(selected)));
         cachedSubline = font.plainSubstrByWidth(subline, textMaxWidth);
     }
 

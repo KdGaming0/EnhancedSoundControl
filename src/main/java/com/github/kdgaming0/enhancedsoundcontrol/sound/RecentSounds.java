@@ -17,8 +17,8 @@ public final class RecentSounds {
      * is always the least recently played entry, which keeps eviction O(1) too.
      */
     private static final LinkedHashMap<Identifier, Entry> ENTRIES = new LinkedHashMap<>(64, 0.75F, true);
-    private static boolean paused;
-    private static int revision;
+    private static volatile boolean paused;
+    private static volatile int revision;
 
     private RecentSounds() {
     }

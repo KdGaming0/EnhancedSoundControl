@@ -49,7 +49,7 @@ public class EnhancedSoundControl implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, keyCategory));
         KeyMapping openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.enhancedsoundcontrol.open_menu",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, keyCategory));
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, keyCategory));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SoundTweaks.tick();

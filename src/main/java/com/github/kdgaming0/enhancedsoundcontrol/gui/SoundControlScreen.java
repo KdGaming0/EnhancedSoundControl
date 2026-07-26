@@ -8,6 +8,7 @@ import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.components.*;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,7 +45,7 @@ public class SoundControlScreen extends AbstractScreen {
     private SoundEditPanel editPanel;
 
     public SoundControlScreen() {
-        super(Component.literal("Sound Control"));
+        super(Lang.text("title"));
         this.setBackground(new BlurredBackground());
         state.onScreenOpened();
     }
@@ -64,12 +65,12 @@ public class SoundControlScreen extends AbstractScreen {
         buildTabButtons();
 
         ButtonWidget settingsButton = new ButtonWidget(this.width - 98, 2, 70, 20,
-                Component.literal("Settings"), button -> Minecraft.getInstance().setScreen(
+                Lang.text("settings"), button -> Minecraft.getInstance().setScreen(
                 MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID)));
         this.addWidget(settingsButton);
         ButtonWidget closeButton = new ButtonWidget(this.width - 24, 2, 20, 20,
                 Component.literal("\u2715"), button -> this.onClose());
-        closeButton.setTooltip(Tooltip.create(Component.literal("Close")));
+        closeButton.setTooltip(Tooltip.create(Lang.text("close")));
         this.addWidget(closeButton);
 
         this.contentHost = new EmptyComponent(contentX, contentTop,
@@ -105,7 +106,7 @@ public class SoundControlScreen extends AbstractScreen {
         int x = tabsX;
         for (SoundControlState.Tab tab : tabs) {
             TabButtonWidget button = new TabButtonWidget(x, 0, tabWidth, HEADER_HEIGHT,
-                    Component.literal(tab.label()), b -> switchTab(tab));
+                    tab.label(), b -> switchTab(tab));
             button.setSelected(tab == state.getTab());
             tabButtons.put(tab, button);
             this.addWidget(button);
@@ -185,7 +186,7 @@ public class SoundControlScreen extends AbstractScreen {
             int w = SoundControlScreen.this.width;
             boolean inWorld = Minecraft.getInstance().level != null;
 
-            guiGraphics.text(Minecraft.getInstance().font, "Sound Control", 8, 8, 0xFFFFFFFF, true);
+            guiGraphics.text(Minecraft.getInstance().font, Lang.get("title"), 8, 8, 0xFFFFFFFF, true);
 
             int tabWidth = tabsWidth / tabButtons.size();
             int selectedX = tabsX + state.getTab().ordinal() * tabWidth;

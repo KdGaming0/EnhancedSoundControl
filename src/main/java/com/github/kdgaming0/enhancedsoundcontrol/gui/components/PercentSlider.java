@@ -1,6 +1,7 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui.components;
 
 import com.daqem.uilib.api.widget.IWidget;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -19,7 +20,7 @@ import java.util.function.IntConsumer;
  */
 public class PercentSlider extends AbstractSliderButton implements IWidget {
 
-    private final String label;
+    private final String labelKey;
     private final int min;
     private final int max;
     private final boolean mutedAtMin;
@@ -27,9 +28,9 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
 
     private boolean syncing;
 
-    public PercentSlider(int x, int y, int width, int height, String label, int min, int max, int initial, boolean mutedAtMin, IntConsumer onChange) {
+    public PercentSlider(int x, int y, int width, int height, String labelKey, int min, int max, int initial, boolean mutedAtMin, IntConsumer onChange) {
         super(x, y, width, height, Component.empty(), 0.0);
-        this.label = label;
+        this.labelKey = labelKey;
         this.min = min;
         this.max = max;
         this.mutedAtMin = mutedAtMin;
@@ -55,8 +56,10 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     @Override
     protected void updateMessage() {
         int percent = getPercent();
-        String valueText = mutedAtMin && percent == min ? "Muted" : percent + "%";
-        setMessage(Component.literal(label + ": " + valueText));
+        String valueText = mutedAtMin && percent == min
+                ? Lang.get("slider.muted")
+                : Lang.get("slider.percent", percent);
+        setMessage(Lang.text("slider.value", Lang.get(labelKey), valueText));
     }
 
     @Override

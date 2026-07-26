@@ -9,6 +9,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.HypixelLocation;
 import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,11 +35,8 @@ public class IslandEditorComponent extends EmptyComponent {
     private static final int REMOVE_ALL_CLICKS = 3;
     private static final long REMOVE_ALL_WINDOW_MILLIS = 5_000;
 
-    private static final Component COPY_TOOLTIP_ACTIVE = Component.literal(
-            "Copy the values you set for this island onto other islands. You pick the islands "
-                    + "and confirm before anything is written.");
-    private static final Component COPY_TOOLTIP_SELECT_FIRST = Component.literal(
-            "Click an island and edit it first, then you can copy its values on to other islands.");
+    private static final Component COPY_TOOLTIP_ACTIVE = Lang.text("copy.open.tooltip");
+    private static final Component COPY_TOOLTIP_SELECT_FIRST = Lang.text("copy.open.tooltip.select_first");
 
     private final SoundControlState state;
     private final int rightX;
@@ -47,19 +45,18 @@ public class IslandEditorComponent extends EmptyComponent {
     private final ButtonWidget removeButton;
     private final ButtonWidget copyButton;
     private final ButtonWidget removeAllButton;
-    private boolean copyTooltipActive = false;    private final ConfirmClicks removeAllConfirm =
+    private boolean copyTooltipActive = false;
+    private boolean widgetsVisible = true;    private final ConfirmClicks removeAllConfirm =
             new ConfirmClicks(REMOVE_ALL_CLICKS, REMOVE_ALL_WINDOW_MILLIS, this::updateRemoveAllLabel);
-    private boolean widgetsVisible = true;
     private @Nullable String cachedTitle;
-    public IslandEditorComponent(int width, int height, SoundControlState state,
-                                 Runnable onDone, Runnable onCopyOpen) {
+    public IslandEditorComponent(int width, int height, SoundControlState state, Runnable onDone, Runnable onCopyOpen) {
         super(0, 0, width, height);
         this.state = state;
 
         this.addWidget(new ButtonWidget(width - 60, 0, 60, 20,
-                Component.literal("Done"), button -> onDone.run()));
+                Lang.text("island.done"), button -> onDone.run()));
         this.copyButton = new ButtonWidget(width - 134, 0, 70, 20,
-                Component.literal("Copy to..."), button -> onCopyOpen.run());
+                Lang.text("copy.open"), button -> onCopyOpen.run());
         this.copyButton.setTooltip(Tooltip.create(COPY_TOOLTIP_SELECT_FIRST));
         this.addWidget(this.copyButton);
 
@@ -89,7 +86,7 @@ public class IslandEditorComponent extends EmptyComponent {
                 rightX, slidersY + 24, rightWidth,
                 rightX, slidersY + 48, 60);
         this.removeButton = new ButtonWidget(rightX + 64, slidersY + 48, rightWidth - 64, 20,
-                Component.literal("Remove override"), button -> {
+                Lang.text("island.remove"), button -> {
             Identifier selected = state.getSelectedId();
             String island = state.getEditorIsland();
             if (selected != null && island != null) SoundTweaks.resetScoped(selected, island);
@@ -100,8 +97,7 @@ public class IslandEditorComponent extends EmptyComponent {
         this.addWidget(sliders.testButton);
         this.addWidget(removeButton);
 
-        removeButton.setTooltip(Tooltip.create(Component.literal(
-                "Remove this island's override so the sound uses the Everywhere values here again.")));
+        removeButton.setTooltip(Tooltip.create(Lang.text("island.remove.tooltip")));
     }
 
     /**
@@ -127,8 +123,8 @@ public class IslandEditorComponent extends EmptyComponent {
 
         // The selection can't change while this sheet is open, so the title is stable.
         if (cachedTitle == null) {
-            cachedTitle = font.plainSubstrByWidth("Edit Sound \"" + SoundNames.displayName(sound)
-                    + "\" per island:", getWidth() - 268);
+            cachedTitle = font.plainSubstrByWidth(
+                    Lang.get("island.title", SoundNames.displayName(sound)), getWidth() - 268);
         }
         guiGraphics.text(font, cachedTitle, x, y + 6, UiColors.TITLE, true);
 
@@ -160,17 +156,16 @@ public class IslandEditorComponent extends EmptyComponent {
         }
         setWidgetsVisible(false);
         guiGraphics.centeredText(font,
-                Component.literal("Select an island on the left."),
+                Lang.text("island.select"),
                 x + rightX + rightWidth / 2,
                 y + HEADER_HEIGHT + (getHeight() - HEADER_HEIGHT) / 2 - 4, UiColors.MUTED);
     }
 
-    private void renderIslandPane(GuiGraphicsExtractor guiGraphics, Font font,
-                                  Identifier sound, String island, int x, int y) {
+    private void renderIslandPane(GuiGraphicsExtractor guiGraphics, Font font, Identifier sound, String island, int x, int y) {
         String name = font.plainSubstrByWidth(SkyBlockIslands.displayName(island), rightWidth);
         guiGraphics.text(font, name, x + rightX, y + HEADER_HEIGHT + 4, UiColors.TITLE, true);
         boolean overridden = SoundTweaks.hasIslandOverride(sound, island);
-        guiGraphics.text(font, overridden ? "Override set" : "Using Everywhere values", x + rightX,
+        guiGraphics.text(font, Lang.get(overridden ? "island.override_set" : "island.using_everywhere"), x + rightX,
                 y + HEADER_HEIGHT + 16, overridden ? UiColors.ACCENT : UiColors.SUBTITLE, true);
         copyButton.active = overridden;
         removeButton.active = overridden;
@@ -191,15 +186,14 @@ public class IslandEditorComponent extends EmptyComponent {
     private void updateRemoveAllLabel() {
         boolean armed = removeAllConfirm.isArmed();
         int clicksLeft = removeAllConfirm.clicksLeft();
-        removeAllButton.setMessage(Component.literal(armed
-                ? "Sure? (" + clicksLeft + ")"
-                : "Remove all overrides"));
-        removeAllButton.setTooltip(Tooltip.create(Component.literal(armed
-                ? "Click " + clicksLeft + " more time" + (clicksLeft == 1 ? "" : "s")
-                  + " to remove this sound's overrides on every island. This cannot be undone."
-                : "Remove this sound's overrides on every island, so it uses the Everywhere "
-                  + "values everywhere again. Requires " + REMOVE_ALL_CLICKS
-                  + " clicks and cannot be undone.")));
+        removeAllButton.setMessage(armed
+                ? Lang.text("confirm", clicksLeft)
+                : Lang.text("island.remove_all"));
+        removeAllButton.setTooltip(Tooltip.create(armed
+                ? Lang.text(clicksLeft == 1
+                            ? "island.remove_all.confirm.tooltip.one"
+                            : "island.remove_all.confirm.tooltip", clicksLeft)
+                : Lang.text("island.remove_all.tooltip", REMOVE_ALL_CLICKS)));
     }
 
     private void setWidgetsVisible(boolean visible) {
@@ -251,6 +245,4 @@ public class IslandEditorComponent extends EmptyComponent {
             IslandRows.drawSummary(guiGraphics, font, state.getSelectedId(), mode, x, width, textY);
         }
     }
-
-
 }

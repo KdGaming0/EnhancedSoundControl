@@ -88,7 +88,6 @@ dependencies {
 
 loom {
     fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json") // Useful for interface injection
-    accessWidenerPath = rootProject.file("src/main/resources/enhancedsoundcontrol.ct")
 
     decompilerOptions.named("vineflower") {
         options.put("mark-corresponding-synthetics", "1") // Adds names to lambdas - useful for mixins
@@ -147,7 +146,16 @@ tasks {
 
 if (sc.current.version in compatibleVersions) {
     val changelogFile = rootProject.file("CHANGELOG.md")
-    val publishChangelog = if (changelogFile.exists()) changelogFile.readText() else "No changelog provided."
+    // Only the newest "## <version>" section is published, so release notes don't grow into the mod's entire history with every release.
+    val publishChangelog = changelogFile.takeIf { it.exists() }
+        ?.readText()
+        ?.split(Regex("(?m)^## "))
+        ?.drop(1)
+        ?.firstOrNull()
+        ?.let { "## $it" }
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: "No changelog provided."
 
     publishMods {
         file.set(loomx.modJar.flatMap { it.archiveFile })
@@ -182,7 +190,7 @@ if (sc.current.version in compatibleVersions) {
                 minecraftVersions.addAll(compatibleVersions)
                 client.set(true)
                 requires { slug = "fabric-api" } // Fabric API
-                //requires { slug = "" } // UI Lib
+                requires { slug = "ui" } // UI Lib
                 optional { slug = "modmenu" } // ModMenu
                 embeds   { slug = "midnightlib" } // MidnightLib
             }

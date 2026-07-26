@@ -8,6 +8,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.gui.SoundNames;
 import com.github.kdgaming0.enhancedsoundcontrol.gui.UiColors;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.RecentSounds;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
@@ -33,9 +34,9 @@ public class ListTabComponent extends EmptyComponent {
     private final SoundControlState.Tab tab;
     private final SoundListComponent list;
     private final ButtonWidget actionButton;
-    private int lastTweakRevision = -1;    private final ConfirmClicks resetConfirm =
+    private int lastTweakRevision = -1;
+    private int lastRecentRevision = -1;    private final ConfirmClicks resetConfirm =
             new ConfirmClicks(RESET_ALL_CLICKS, RESET_ALL_WINDOW_MILLIS, this::updateActionLabel);
-    private int lastRecentRevision = -1;
     /**
      * Ids currently shown, in order; rebuilding rows is skipped while this is
      * unchanged (e.g. every tweak-revision bump during a slider drag).
@@ -53,12 +54,12 @@ public class ListTabComponent extends EmptyComponent {
         };
 
         EditBoxWidget searchBox = new EditBoxWidget(Minecraft.getInstance().font,
-                0, 0, width - buttonWidth - 6, 20, Component.literal("Search sounds"));
-        searchBox.setHint(Component.literal(switch (tab) {
-            case RECENT -> "Search recent sounds...";
-            case ALL -> "Search " + SoundNames.allSoundIds().size() + " sounds...";
-            case EDITED -> "Search edited sounds...";
-        }));
+                0, 0, width - buttonWidth - 6, 20, Lang.text("search.narration"));
+        searchBox.setHint(switch (tab) {
+            case RECENT -> Lang.text("search.hint.recent");
+            case ALL -> Lang.text("search.hint.all", SoundNames.allSoundIds().size());
+            case EDITED -> Lang.text("search.hint.edited");
+        });
         searchBox.setMaxLength(64);
         searchBox.setValue(state.getSearchQuery());
         searchBox.setResponder(query -> {
@@ -99,16 +100,12 @@ public class ListTabComponent extends EmptyComponent {
 
         if (list.isEmpty()) {
             boolean searching = !state.getSearchQuery().isBlank();
-            String message = switch (tab) {
-                case RECENT -> searching
-                        ? "No recent sounds match your search."
-                        : "No sounds yet. Play the game and sounds will appear here.";
-                case ALL -> "No sounds match your search.";
-                case EDITED -> searching
-                        ? "No edited sounds match your search."
-                        : "Nothing edited yet. Sounds you change will show up here.";
+            Component message = switch (tab) {
+                case RECENT -> Lang.text(searching ? "empty.recent.search" : "empty.recent");
+                case ALL -> Lang.text("empty.all.search");
+                case EDITED -> Lang.text(searching ? "empty.edited.search" : "empty.edited");
             };
-            guiGraphics.centeredText(Minecraft.getInstance().font, Component.literal(message), getTotalX() + getWidth() / 2,
+            guiGraphics.centeredText(Minecraft.getInstance().font, message, getTotalX() + getWidth() / 2,
                     getTotalY() + LIST_OFFSET + list.getHeight() / 2 - 4, UiColors.MUTED);
         }
     }
@@ -131,7 +128,7 @@ public class ListTabComponent extends EmptyComponent {
                 lastRowIds = ids;
                 list.setRows(ids.stream()
                         .map(id -> new SoundEntryRow(list.rowWidth(), id, state,
-                                () -> SoundNames.categoryOf(id), false))
+                                () -> SoundNames.categoryLabel(SoundNames.categoryOf(id)), false))
                         .toList());
             }
             case EDITED -> {
@@ -170,25 +167,21 @@ public class ListTabComponent extends EmptyComponent {
     private void updateActionLabel() {
         boolean resetArmed = resetConfirm.isArmed();
         int clicksLeft = resetConfirm.clicksLeft();
-        actionButton.setMessage(Component.literal(switch (tab) {
-            case RECENT -> RecentSounds.isPaused() ? "Resume" : "Pause";
-            case ALL -> "Category: " + state.getCategory();
+        actionButton.setMessage(switch (tab) {
+            case RECENT -> Lang.text(RecentSounds.isPaused() ? "action.resume" : "action.pause");
+            case ALL -> Lang.text("action.category", SoundNames.categoryLabel(state.getCategory()));
             case EDITED -> resetArmed
-                    ? "Sure? (" + clicksLeft + ")"
-                    : "Reset all (" + SoundTweaks.editedCount() + ")";
+                    ? Lang.text("confirm", clicksLeft)
+                    : Lang.text("action.reset_all", SoundTweaks.editedCount());
+        });
+        actionButton.setTooltip(Tooltip.create(switch (tab) {
+            case RECENT -> Lang.text(RecentSounds.isPaused() ? "action.resume.tooltip" : "action.pause.tooltip");
+            case ALL -> Lang.text("action.category.tooltip");
+            case EDITED -> resetArmed
+                    ? Lang.text(clicksLeft == 1
+                                ? "action.reset_all.confirm.tooltip.one"
+                                : "action.reset_all.confirm.tooltip", clicksLeft)
+                    : Lang.text("action.reset_all.tooltip", RESET_ALL_CLICKS);
         }));
-        actionButton.setTooltip(Tooltip.create(Component.literal(switch (tab) {
-            case RECENT -> RecentSounds.isPaused()
-                    ? "Resume live updates. Sounds kept playing in the background and will reappear."
-                    : "Freeze this list so a sound you want to click stops jumping around. Sounds are still recorded while paused.";
-            case ALL -> "Cycle which category of sounds is shown.";
-            case EDITED -> resetArmed
-                    ? "Click " + clicksLeft + " more time" + (clicksLeft == 1 ? "" : "s")
-                      + " to remove every tweak, including island overrides. This cannot be undone."
-                    : "Remove every tweak, including island overrides. Requires " + RESET_ALL_CLICKS
-                      + " clicks and cannot be undone.";
-        })));
     }
-
-
 }

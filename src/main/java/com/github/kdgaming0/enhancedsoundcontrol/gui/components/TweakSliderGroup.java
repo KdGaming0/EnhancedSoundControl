@@ -2,8 +2,8 @@ package com.github.kdgaming0.enhancedsoundcontrol.gui.components;
 
 import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.sound.SoundTweaks;
+import com.github.kdgaming0.enhancedsoundcontrol.util.Lang;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -43,27 +43,22 @@ final class TweakSliderGroup {
         this.scope = scope;
         this.requireScope = perIsland;
 
-        this.volumeSlider = new PercentSlider(volumeX, volumeY, volumeWidth, 20, "Volume",
+        this.volumeSlider = new PercentSlider(volumeX, volumeY, volumeWidth, 20, "slider.volume",
                 0, SoundTweaks.MAX_VOLUME, SoundTweaks.DEFAULT_VOLUME, false,
                 percent -> applySlidersToStore());
-        this.frequencySlider = new PercentSlider(frequencyX, frequencyY, frequencyWidth, 20, "Frequency",
+        this.frequencySlider = new PercentSlider(frequencyX, frequencyY, frequencyWidth, 20, "slider.frequency",
                 0, SoundTweaks.MAX_FREQUENCY, SoundTweaks.DEFAULT_FREQUENCY, true,
                 percent -> applySlidersToStore());
         this.testButton = new SilentButton(testX, testY, testWidth, 20,
-                Component.literal("Test"), button -> {
+                Lang.text("test"), button -> {
             Identifier selected = sound.get();
             if (selected != null) SoundTweaks.preview(selected, volumeSlider.getPercent());
         });
 
-        volumeSlider.setTooltip(Tooltip.create(Component.literal(perIsland
-                ? "How loud this sound plays on this island. 100% is vanilla, up to 200% amplifies it, 0% mutes it."
-                : "How loud this sound plays. 100% is vanilla, up to 200% amplifies it, 0% mutes it.")));
-        frequencySlider.setTooltip(Tooltip.create(Component.literal(perIsland
-                ? "Chance for the sound to play on this island. 100% plays every time, 50% skips about half, 0% never plays."
-                : "Chance for the sound to play at all. 100% plays every time, 50% skips half, 0% never plays.")));
-        testButton.setTooltip(Tooltip.create(Component.literal(perIsland
-                ? "Play this sound once at the volume shown above (ignores frequency)."
-                : "Play this sound once at the volume you set (ignores frequency).")));
+        String suffix = perIsland ? ".tooltip.island" : ".tooltip";
+        volumeSlider.setTooltip(Tooltip.create(Lang.text("slider.volume" + suffix)));
+        frequencySlider.setTooltip(Tooltip.create(Lang.text("slider.frequency" + suffix)));
+        testButton.setTooltip(Tooltip.create(Lang.text("test" + suffix)));
     }
 
     /**
