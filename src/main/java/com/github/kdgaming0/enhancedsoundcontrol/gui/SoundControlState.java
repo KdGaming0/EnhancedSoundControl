@@ -140,6 +140,10 @@ public final class SoundControlState {
         }
 
         public Component label() {
+            // In silent mode the Edited tab is exactly the allowlist, so name it that.
+            if (this == EDITED && SoundTweaks.isSilentMode()) {
+                return Lang.text("tab.allowed");
+            }
             return Lang.text(translationKey);
         }
     }

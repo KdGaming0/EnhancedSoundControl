@@ -19,12 +19,11 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The playback hook. Frequency heads off play(); volume wraps the internal
- * calculateVolume(float, SoundSource) at both call sites, which covers the
- * initial channel gain, ticking-sound updates, and category refreshes, and
- * (unlike SoundInstance#getVolume, which vanilla clamps to [0,1] and reuses
- * for attenuation) genuinely amplifies above 100%. WrapOperation is used so
- * the hook chains with other mods wrapping the same call.
+ * The playback hook. Volume wraps the internal calculateVolume(float, SoundSource)
+ * at both call sites, which covers the initial channel gain, ticking-sound updates,
+ * and category refreshes, and (unlike SoundInstance#getVolume, which vanilla clamps
+ * to [0,1] and reuses for attenuation) genuinely amplifies above 100%. WrapOperation
+ * is used so the hook chains with other mods wrapping the same call.
  *
  * <p>Both hooks resolve SoundTweaks.getEffective, which picks the SkyBlock
  * island override when the player is on that island and the base tweak
@@ -34,10 +33,14 @@ import java.util.concurrent.ThreadLocalRandom;
 public abstract class SoundEngineMixin {
 
     /**
-     * Frequency roll results for looping sounds, keyed by instance identity; entries vanish when the sound is GC'd.
+     * Frequency roll results, keyed by instance identity; entries vanish when the sound is GC'd.
+     * Every rolled instance is cached, not just looping ones: the volume hook re-runs each tick
+     * for ticking sounds, so the verdict has to outlive the single play() call that produced it,
+     * or a suppressed sound would flicker in and out. Only reached for frequency < 100, so
+     * untouched sounds never take an entry.
      */
     @Unique
-    private static final Map<SoundInstance, Boolean> enhancedsoundcontrol$LOOP_ROLL_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<SoundInstance, Boolean> enhancedsoundcontrol$ROLL_CACHE = Collections.synchronizedMap(new WeakHashMap<>());
 
     @Unique
     private static boolean enhancedsoundcontrol$roll(int frequencyPercent) {
@@ -46,28 +49,28 @@ public abstract class SoundEngineMixin {
         return ThreadLocalRandom.current().nextInt(100) < frequencyPercent;
     }
 
-    @Inject(method = "play", at = @At("HEAD"), cancellable = true)
-    private void enhancedsoundcontrol$gateFrequency(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-        // Previews skip the frequency gate so the Test button always makes a sound.
+    /**
+     * Records the roll only — the silencing itself happens in the volume hook, so that
+     * SoundEngine gets far enough into play() to notify its listeners. See the class javadoc.
+     */
+    @Inject(method = "play", at = @At("HEAD"))
+    private void enhancedsoundcontrol$rollFrequency(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+        // Previews skip the frequency roll so the Test button always makes a sound.
         if (!EnhancedSoundControlConfig.modEnabled || SoundTweaks.isPreview(instance)) {
             return;
         }
         SoundTweaks.Tweak tweak = SoundTweaks.getEffective(instance.getIdentifier());
-        if (tweak == null) {
+
+        if (tweak == null || tweak.frequency() >= SoundTweaks.MAX_FREQUENCY) {
             return;
         }
 
-        boolean playIt;
         if (instance.isLooping() && !EnhancedSoundControlConfig.reRollLoopingSounds) {
             // Roll once per instance so a looping sound keeps its result for its lifetime.
-            playIt = enhancedsoundcontrol$LOOP_ROLL_CACHE.computeIfAbsent(instance,
-                    key -> enhancedsoundcontrol$roll(tweak.frequency()));
+            enhancedsoundcontrol$ROLL_CACHE.computeIfAbsent(instance, key -> enhancedsoundcontrol$roll(tweak.frequency()));
         } else {
-            playIt = enhancedsoundcontrol$roll(tweak.frequency());
-        }
-
-        if (!playIt) {
-            cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+            // A re-queued instance overwrites its previous verdict; one-shots only get here once.
+            enhancedsoundcontrol$ROLL_CACHE.put(instance, enhancedsoundcontrol$roll(tweak.frequency()));
         }
     }
 
@@ -83,7 +86,14 @@ public abstract class SoundEngineMixin {
             return vanilla * (SoundTweaks.previewVolume() / 100.0F);
         }
         SoundTweaks.Tweak tweak = SoundTweaks.getEffective(instance.getIdentifier());
-        if (tweak == null || tweak.volume() == SoundTweaks.DEFAULT_VOLUME) {
+        if (tweak == null) {
+            return vanilla;
+        }
+        if (tweak.frequency() < SoundTweaks.MAX_FREQUENCY
+                && Boolean.FALSE.equals(enhancedsoundcontrol$ROLL_CACHE.get(instance))) {
+            return 0.0F;
+        }
+        if (tweak.volume() == SoundTweaks.DEFAULT_VOLUME) {
             return vanilla;
         }
         return vanilla * (tweak.volume() / 100.0F);

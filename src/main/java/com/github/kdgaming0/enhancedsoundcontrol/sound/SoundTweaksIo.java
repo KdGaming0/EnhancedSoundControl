@@ -5,6 +5,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.hypixel.SkyBlockIslands;
 import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -19,12 +20,17 @@ import java.util.TreeMap;
  * JSON persistence for {@link SoundTweaks}. The store decides when to save
  * (debounced); this class only reads and writes the file.
  *
- * <p>Format v2:
+ * <p>Format v3:
  * { "islandNames": { "mode": "Display Name" },
- * "sounds": { "ns:path": { "volume": 70, "frequency": 100,
- * "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } } }
- * Legacy (v1) files are a flat { "ns:path": { "volume", "frequency" } } map
- * and load as base-only tweaks.
+ * "profiles": { "normal": { "ns:path": { "volume": 70, "frequency": 100,
+ * "islands": { "mining_3": { "volume": 5, "frequency": 100 } } } },
+ * "silent": { "ns:path": { ... } } } }
+ * The two profiles are the normal and silent-mode tweak sets; which one is
+ * active is a user setting, not part of this file.
+ *
+ * <p>v2 files have a flat "sounds" object instead of "profiles" and v1 files
+ * are a bare { "ns:path": { "volume", "frequency" } } map with no island
+ * overrides; both load into the normal profile, leaving silent mode empty.
  */
 final class SoundTweaksIo {
 
@@ -39,29 +45,40 @@ final class SoundTweaksIo {
         if (!Files.exists(FILE)) return;
         try (Reader reader = Files.newBufferedReader(FILE)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            if (root.has("sounds")) {
+            if (root.has("islandNames")) {
                 SkyBlockIslands.loadLearned(GSON.fromJson(root.get("islandNames"), StringMap.class));
-                for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("sounds").entrySet()) {
-                    loadSound(entry.getKey(), entry.getValue().getAsJsonObject(), true);
-                }
+            }
+            if (root.has("profiles")) {
+                JsonObject profiles = root.getAsJsonObject("profiles");
+                loadProfile(profiles.get("normal"), false, true);
+                loadProfile(profiles.get("silent"), true, true);
+            } else if (root.has("sounds")) {
+                loadProfile(root.get("sounds"), false, true);
             } else {
-                for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-                    loadSound(entry.getKey(), entry.getValue().getAsJsonObject(), false);
-                }
+                loadProfile(root, false, false);
             }
         } catch (Exception e) {
             EnhancedSoundControl.LOGGER.warn("Failed to read sound tweaks, using defaults", e);
         }
+        SoundTweaks.pruneLoaded();
         SoundTweaks.markClean();
     }
 
-    private static void loadSound(String rawId, JsonObject json, boolean withIslands) {
+    private static void loadProfile(@Nullable JsonElement profile, boolean silentProfile, boolean withIslands) {
+        if (profile == null || !profile.isJsonObject()) return;
+        for (Map.Entry<String, JsonElement> entry : profile.getAsJsonObject().entrySet()) {
+            loadSound(entry.getKey(), entry.getValue().getAsJsonObject(), silentProfile, withIslands);
+        }
+    }
+
+    private static void loadSound(String rawId, JsonObject json, boolean silentProfile, boolean withIslands) {
         try {
             Identifier id = Identifier.parse(rawId);
-            SoundTweaks.setScoped(id, null, readTweak(json));
+            SoundTweaks.putLoaded(silentProfile, id, null, readTweak(json));
             if (withIslands && json.has("islands")) {
                 for (Map.Entry<String, JsonElement> island : json.getAsJsonObject("islands").entrySet()) {
-                    SoundTweaks.setScoped(id, island.getKey(), readTweak(island.getValue().getAsJsonObject()));
+                    SoundTweaks.putLoaded(silentProfile, id, island.getKey(),
+                            readTweak(island.getValue().getAsJsonObject()));
                 }
             }
         } catch (Exception e) {
@@ -84,19 +101,10 @@ final class SoundTweaksIo {
         if (!learned.isEmpty()) {
             root.add("islandNames", GSON.toJsonTree(learned));
         }
-        JsonObject sounds = new JsonObject();
-        // Sorted copies: the store's maps are concurrent and iterate in arbitrary
-        // order, which would otherwise reshuffle the file on every save.
-        new TreeMap<>(SoundTweaks.TWEAKS).forEach((id, config) -> {
-            JsonObject sound = writeTweak(config.base);
-            if (!config.islands.isEmpty()) {
-                JsonObject islands = new JsonObject();
-                new TreeMap<>(config.islands).forEach((mode, tweak) -> islands.add(mode, writeTweak(tweak)));
-                sound.add("islands", islands);
-            }
-            sounds.add(id.toString(), sound);
-        });
-        root.add("sounds", sounds);
+        JsonObject profiles = new JsonObject();
+        profiles.add("normal", writeProfile(SoundTweaks.NORMAL_TWEAKS));
+        profiles.add("silent", writeProfile(SoundTweaks.SILENT_TWEAKS));
+        root.add("profiles", profiles);
         try {
             Files.createDirectories(FILE.getParent());
             try (Writer writer = Files.newBufferedWriter(FILE)) {
@@ -106,6 +114,22 @@ final class SoundTweaksIo {
         } catch (IOException e) {
             EnhancedSoundControl.LOGGER.warn("Failed to save sound tweaks", e);
         }
+    }
+
+    private static JsonObject writeProfile(Map<Identifier, SoundTweaks.Config> tweaks) {
+        JsonObject sounds = new JsonObject();
+        // Sorted copies: the store's maps are concurrent and iterate in arbitrary
+        // order, which would otherwise reshuffle the file on every save.
+        new TreeMap<>(tweaks).forEach((id, config) -> {
+            JsonObject sound = writeTweak(config.base);
+            if (!config.islands.isEmpty()) {
+                JsonObject islands = new JsonObject();
+                new TreeMap<>(config.islands).forEach((mode, tweak) -> islands.add(mode, writeTweak(tweak)));
+                sound.add("islands", islands);
+            }
+            sounds.add(id.toString(), sound);
+        });
+        return sounds;
     }
 
     private static JsonObject writeTweak(SoundTweaks.Tweak tweak) {

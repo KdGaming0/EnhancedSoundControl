@@ -28,10 +28,14 @@ public class SoundControlScreen extends AbstractScreen {
     private static final int MAX_CONTENT_WIDTH = 540;
     private static final int MAX_TABS_WIDTH = 400;
     private static final int SIDE_RESERVE = 112;
+    private static final int MODE_BUTTON_WIDTH = 96;
+    private static final int BANNER_HEIGHT = 12;
+    private static final int MODE_CONFIRM_CLICKS = 3;
+    private static final long MODE_CONFIRM_WINDOW_MILLIS = 5_000;
 
     private final SoundControlState state = SoundControlState.shared();
-    private final Map<SoundControlState.Tab, TabButtonWidget> tabButtons =
-            new EnumMap<>(SoundControlState.Tab.class);
+    private final Map<SoundControlState.Tab, TabButtonWidget> tabButtons = new EnumMap<>(SoundControlState.Tab.class);
+    private final ConfirmClicks modeConfirm = new ConfirmClicks(MODE_CONFIRM_CLICKS, MODE_CONFIRM_WINDOW_MILLIS, this::updateModeButton);
 
     private int contentX;
     private int contentWidth;
@@ -43,6 +47,7 @@ public class SoundControlScreen extends AbstractScreen {
 
     private EmptyComponent contentHost;
     private SoundEditPanel editPanel;
+    private ButtonWidget modeButton;
 
     public SoundControlScreen() {
         super(Lang.text("title"));
@@ -55,7 +60,7 @@ public class SoundControlScreen extends AbstractScreen {
         int footerHeight = SoundEditPanel.panelHeight() + 8;
         this.contentWidth = Math.min(MAX_CONTENT_WIDTH, this.width - 24);
         this.contentX = (this.width - contentWidth) / 2;
-        this.contentTop = HEADER_HEIGHT + 8;
+        this.contentTop = HEADER_HEIGHT + 8 + (SoundTweaks.isSilentMode() ? BANNER_HEIGHT : 0);
         this.listBgTop = contentTop + ListTabComponent.LIST_OFFSET;
         this.footerTop = this.height - footerHeight;
         this.tabsWidth = Math.clamp(this.width - 2 * SIDE_RESERVE, 120, MAX_TABS_WIDTH);
@@ -63,6 +68,10 @@ public class SoundControlScreen extends AbstractScreen {
 
         this.addComponent(new Chrome());
         buildTabButtons();
+
+        this.modeButton = new ButtonWidget(8, 2, MODE_BUTTON_WIDTH, 20, Component.empty(), button -> toggleMode());
+        updateModeButton();
+        this.addWidget(modeButton);
 
         ButtonWidget settingsButton = new ButtonWidget(this.width - 98, 2, 70, 20,
                 Lang.text("settings"), button -> Minecraft.getInstance().setScreen(
@@ -112,6 +121,37 @@ public class SoundControlScreen extends AbstractScreen {
             this.addWidget(button);
             x += tabWidth;
         }
+    }
+
+    private void toggleMode() {
+        if (modeConfirm.click()) {
+            applyMode(!SoundTweaks.isSilentMode());
+        }
+    }
+
+    private void applyMode(boolean silent) {
+        SoundTweaks.setSilentMode(silent);
+        Minecraft mc = Minecraft.getInstance();
+        // Send a chat message to let the user know about the change, in case they somehow changed it by accident
+        if (mc.level != null) {
+            mc.gui.getChat().addClientSystemMessage(Lang.text(silent ? "mode.chat.on" : "mode.chat.off"));
+        }
+        mc.setScreen(new SoundControlScreen());
+    }
+
+    private void updateModeButton() {
+        boolean silent = SoundTweaks.isSilentMode();
+        boolean armed = modeConfirm.isArmed();
+        int clicksLeft = modeConfirm.clicksLeft();
+        modeButton.setMessage(armed
+                ? Lang.text("confirm", clicksLeft)
+                : Lang.text(silent ? "mode.silent" : "mode.normal"));
+        modeButton.setTooltip(Tooltip.create(armed
+                ? Lang.text(clicksLeft == 1
+                            ? "mode.confirm.tooltip.one"
+                            : "mode.confirm.tooltip", clicksLeft)
+                : Lang.text(silent ? "mode.silent.tooltip" : "mode.normal.tooltip",
+                        SoundTweaks.editedCount(), MODE_CONFIRM_CLICKS)));
     }
 
     private void switchTab(SoundControlState.Tab tab) {
@@ -186,7 +226,13 @@ public class SoundControlScreen extends AbstractScreen {
             int w = SoundControlScreen.this.width;
             boolean inWorld = Minecraft.getInstance().level != null;
 
-            guiGraphics.text(Minecraft.getInstance().font, Lang.get("title"), 8, 8, 0xFFFFFFFF, true);
+            modeConfirm.tickTimeout();
+            if (SoundTweaks.isSilentMode()) {
+                int allowed = SoundTweaks.editedCount();
+                guiGraphics.centeredText(Minecraft.getInstance().font,
+                        allowed == 0 ? Lang.text("mode.banner.empty") : Lang.text("mode.banner", allowed),
+                        w / 2, contentTop - BANNER_HEIGHT, UiColors.ACCENT);
+            }
 
             int tabWidth = tabsWidth / tabButtons.size();
             int selectedX = tabsX + state.getTab().ordinal() * tabWidth;

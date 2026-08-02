@@ -58,7 +58,7 @@ public class ListTabComponent extends EmptyComponent {
         searchBox.setHint(switch (tab) {
             case RECENT -> Lang.text("search.hint.recent");
             case ALL -> Lang.text("search.hint.all", SoundNames.allSoundIds().size());
-            case EDITED -> Lang.text("search.hint.edited");
+            case EDITED -> Lang.text(SoundTweaks.isSilentMode() ? "search.hint.allowed" : "search.hint.edited");
         });
         searchBox.setMaxLength(64);
         searchBox.setValue(state.getSearchQuery());
@@ -100,10 +100,13 @@ public class ListTabComponent extends EmptyComponent {
 
         if (list.isEmpty()) {
             boolean searching = !state.getSearchQuery().isBlank();
+            boolean silent = SoundTweaks.isSilentMode();
             Component message = switch (tab) {
                 case RECENT -> Lang.text(searching ? "empty.recent.search" : "empty.recent");
                 case ALL -> Lang.text("empty.all.search");
-                case EDITED -> Lang.text(searching ? "empty.edited.search" : "empty.edited");
+                case EDITED -> Lang.text(silent
+                        ? (searching ? "empty.allowed.search" : "empty.allowed")
+                        : (searching ? "empty.edited.search" : "empty.edited"));
             };
             guiGraphics.centeredText(Minecraft.getInstance().font, message, getTotalX() + getWidth() / 2,
                     getTotalY() + LIST_OFFSET + list.getHeight() / 2 - 4, UiColors.MUTED);
@@ -167,21 +170,22 @@ public class ListTabComponent extends EmptyComponent {
     private void updateActionLabel() {
         boolean resetArmed = resetConfirm.isArmed();
         int clicksLeft = resetConfirm.clicksLeft();
+        String resetKey = SoundTweaks.isSilentMode() ? "action.clear_allowed" : "action.reset_all";
         actionButton.setMessage(switch (tab) {
             case RECENT -> Lang.text(RecentSounds.isPaused() ? "action.resume" : "action.pause");
             case ALL -> Lang.text("action.category", SoundNames.categoryLabel(state.getCategory()));
             case EDITED -> resetArmed
                     ? Lang.text("confirm", clicksLeft)
-                    : Lang.text("action.reset_all", SoundTweaks.editedCount());
+                    : Lang.text(resetKey, SoundTweaks.editedCount());
         });
         actionButton.setTooltip(Tooltip.create(switch (tab) {
             case RECENT -> Lang.text(RecentSounds.isPaused() ? "action.resume.tooltip" : "action.pause.tooltip");
             case ALL -> Lang.text("action.category.tooltip");
             case EDITED -> resetArmed
-                    ? Lang.text(clicksLeft == 1
-                                ? "action.reset_all.confirm.tooltip.one"
-                                : "action.reset_all.confirm.tooltip", clicksLeft)
-                    : Lang.text("action.reset_all.tooltip", RESET_ALL_CLICKS);
+                    ? Lang.text(resetKey + (clicksLeft == 1
+                                ? ".confirm.tooltip.one"
+                                : ".confirm.tooltip"), clicksLeft)
+                    : Lang.text(resetKey + ".tooltip", RESET_ALL_CLICKS);
         }));
     }
 }

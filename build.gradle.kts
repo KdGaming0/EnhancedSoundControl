@@ -146,15 +146,12 @@ tasks {
 
 if (sc.current.version in compatibleVersions) {
     val changelogFile = rootProject.file("CHANGELOG.md")
-    // Only the newest "## <version>" section is published, so release notes don't grow into the mod's entire history with every release.
-    val publishChangelog = changelogFile.takeIf { it.exists() }
+    val releaseSectionRegex = Regex("""(?ms)^#\s+\d[^\n]*.*?(?=^#\s+\d|\z)""")
+
+    val publishChangelog = changelogFile.takeIf(File::exists)
         ?.readText()
-        ?.split(Regex("(?m)^## "))
-        ?.drop(1)
-        ?.firstOrNull()
-        ?.let { "## $it" }
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
+        ?.let { releaseSectionRegex.find(it)?.value?.trim() }
+        ?.takeIf(String::isNotBlank)
         ?: "No changelog provided."
 
     publishMods {

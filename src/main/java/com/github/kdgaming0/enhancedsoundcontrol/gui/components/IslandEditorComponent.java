@@ -25,8 +25,17 @@ import java.util.List;
  * Per-island editor for the selected sound, opened by the edit panel's
  * "Edit per island" button. Replaces the sound list: islands on the left,
  * the clicked island's sliders on the right. Selecting an island never
- * writes a value; only dragging a slider creates or updates that island's
- * override, and the selection is dropped when the editor closes.
+ * writes a value; only dragging a slider or pressing the action button
+ * creates or updates that island's override, and the selection is dropped
+ * when the editor closes.
+ *
+ * <p>In silent mode the pane is phrased around what the island actually does
+ * ("Allowed"/"Muted") rather than around overrides, and the action button
+ * offers the useful opposite: Allow here / Mute here while the island is
+ * following Everywhere, Remove override once it has its own value. Dragging
+ * the volume slider to 0 is easy (it is the slider's end) but to exactly 100
+ * is not, which is why allowing needs a button and muting could live without
+ * one. Normal mode keeps the plain "Remove override" button it always had.
  */
 public class IslandEditorComponent extends EmptyComponent {
 
@@ -49,6 +58,7 @@ public class IslandEditorComponent extends EmptyComponent {
     private boolean widgetsVisible = true;    private final ConfirmClicks removeAllConfirm =
             new ConfirmClicks(REMOVE_ALL_CLICKS, REMOVE_ALL_WINDOW_MILLIS, this::updateRemoveAllLabel);
     private @Nullable String cachedTitle;
+    private @Nullable IslandAction lastAction;
     public IslandEditorComponent(int width, int height, SoundControlState state, Runnable onDone, Runnable onCopyOpen) {
         super(0, 0, width, height);
         this.state = state;
@@ -86,18 +96,21 @@ public class IslandEditorComponent extends EmptyComponent {
                 rightX, slidersY + 24, rightWidth,
                 rightX, slidersY + 48, 60);
         this.removeButton = new ButtonWidget(rightX + 64, slidersY + 48, rightWidth - 64, 20,
-                Lang.text("island.remove"), button -> {
-            Identifier selected = state.getSelectedId();
-            String island = state.getEditorIsland();
-            if (selected != null && island != null) SoundTweaks.resetScoped(selected, island);
-        });
+                Lang.text("island.remove"), button -> onIslandAction());
 
         this.addWidget(sliders.volumeSlider);
         this.addWidget(sliders.frequencySlider);
         this.addWidget(sliders.testButton);
         this.addWidget(removeButton);
+    }
 
-        removeButton.setTooltip(Tooltip.create(Lang.text("island.remove.tooltip")));
+    private static IslandAction actionFor(Identifier sound, String island) {
+        if (!SoundTweaks.isSilentMode() || SoundTweaks.hasIslandOverride(sound, island)) {
+            return IslandAction.REMOVE;
+        }
+        return SoundTweaks.resolveForTarget(sound, island).volume() > 0
+                ? IslandAction.MUTE
+                : IslandAction.ALLOW;
     }
 
     /**
@@ -165,13 +178,71 @@ public class IslandEditorComponent extends EmptyComponent {
         String name = font.plainSubstrByWidth(SkyBlockIslands.displayName(island), rightWidth);
         guiGraphics.text(font, name, x + rightX, y + HEADER_HEIGHT + 4, UiColors.TITLE, true);
         boolean overridden = SoundTweaks.hasIslandOverride(sound, island);
-        guiGraphics.text(font, Lang.get(overridden ? "island.override_set" : "island.using_everywhere"), x + rightX,
+        String status = font.plainSubstrByWidth(Lang.get(statusKey(sound, island, overridden)), rightWidth);
+        guiGraphics.text(font, status, x + rightX,
                 y + HEADER_HEIGHT + 16, overridden ? UiColors.ACCENT : UiColors.SUBTITLE, true);
         copyButton.active = overridden;
-        removeButton.active = overridden;
+
+        IslandAction action = actionFor(sound, island);
+        removeButton.active = overridden || action != IslandAction.REMOVE;
+        if (action != lastAction) {
+            lastAction = action;
+            applyActionButton(action);
+        }
         if (copyTooltipActive != overridden) {
             copyTooltipActive = overridden;
             copyButton.setTooltip(Tooltip.create(overridden ? COPY_TOOLTIP_ACTIVE : COPY_TOOLTIP_SELECT_FIRST));
+        }
+    }
+
+    /**
+     * An audible override means two different things depending on the base:
+     * when the sound is muted everywhere the override is what allows it here,
+     * but when it is already allowed everywhere the override only changes the
+     * value. Those are worded apart so the line never reads as if the island
+     * were granting permission it did not grant.
+     */
+    private static String statusKey(Identifier sound, String island, boolean overridden) {
+        if (!SoundTweaks.isSilentMode()) {
+            return overridden ? "island.override_set" : "island.using_everywhere";
+        }
+        boolean audible = SoundTweaks.resolveForTarget(sound, island).volume() > 0;
+        if (overridden) {
+            if (!audible) return "island.muted_here";
+            return SoundTweaks.get(sound).volume() > 0
+                    ? "island.allowed_custom"
+                    : "island.allowed_here";
+        }
+        return audible ? "island.everywhere_allowed" : "island.everywhere_muted";
+    }
+
+    private void applyActionButton(IslandAction action) {
+        switch (action) {
+            case REMOVE -> {
+                removeButton.setMessage(Lang.text("island.remove"));
+                removeButton.setTooltip(Tooltip.create(Lang.text(SoundTweaks.isSilentMode()
+                        ? "island.remove.tooltip.silent"
+                        : "island.remove.tooltip")));
+            }
+            case ALLOW -> {
+                removeButton.setMessage(Lang.text("island.allow"));
+                removeButton.setTooltip(Tooltip.create(Lang.text("island.allow.tooltip")));
+            }
+            case MUTE -> {
+                removeButton.setMessage(Lang.text("island.mute"));
+                removeButton.setTooltip(Tooltip.create(Lang.text("island.mute.tooltip")));
+            }
+        }
+    }
+
+    private void onIslandAction() {
+        Identifier sound = state.getSelectedId();
+        String island = state.getEditorIsland();
+        if (sound == null || island == null) return;
+        switch (actionFor(sound, island)) {
+            case REMOVE -> SoundTweaks.resetScoped(sound, island);
+            case ALLOW -> SoundTweaks.setScoped(sound, island, SoundTweaks.DEFAULT);
+            case MUTE -> SoundTweaks.setScoped(sound, island, SoundTweaks.MUTED);
         }
     }
 
@@ -193,7 +264,9 @@ public class IslandEditorComponent extends EmptyComponent {
                 ? Lang.text(clicksLeft == 1
                             ? "island.remove_all.confirm.tooltip.one"
                             : "island.remove_all.confirm.tooltip", clicksLeft)
-                : Lang.text("island.remove_all.tooltip", REMOVE_ALL_CLICKS)));
+                : Lang.text(SoundTweaks.isSilentMode()
+                            ? "island.remove_all.tooltip.silent"
+                            : "island.remove_all.tooltip", REMOVE_ALL_CLICKS)));
     }
 
     private void setWidgetsVisible(boolean visible) {
@@ -201,6 +274,15 @@ public class IslandEditorComponent extends EmptyComponent {
         this.widgetsVisible = visible;
         sliders.setVisible(visible);
         removeButton.visible = visible;
+    }
+
+    /**
+     * What the action button under the sliders offers for the selected island.
+     */
+    private enum IslandAction {
+        REMOVE,
+        ALLOW,
+        MUTE
     }
 
     /**

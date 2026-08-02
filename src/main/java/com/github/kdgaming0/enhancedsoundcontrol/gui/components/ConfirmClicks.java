@@ -1,10 +1,11 @@
 package com.github.kdgaming0.enhancedsoundcontrol.gui.components;
 
 /**
- * Multi-click confirmation for destructive buttons: N clicks within a time
- * window, re-arming on timeout. Used by "Reset all" and "Remove all overrides".
+ * Multi-click confirmation for buttons whose effect is drastic enough to want a
+ * second thought: N clicks within a time window, re-arming on timeout. Used by
+ * "Reset all", "Remove all overrides" and switching into silent mode.
  */
-final class ConfirmClicks {
+public final class ConfirmClicks {
 
     private final int requiredClicks;
     private final long windowMillis;
@@ -13,7 +14,7 @@ final class ConfirmClicks {
     private int clicksLeft;
     private long lastClickMillis;
 
-    ConfirmClicks(int requiredClicks, long windowMillis, Runnable onStateChanged) {
+    public ConfirmClicks(int requiredClicks, long windowMillis, Runnable onStateChanged) {
         this.requiredClicks = requiredClicks;
         this.windowMillis = windowMillis;
         this.onStateChanged = onStateChanged;
@@ -23,7 +24,7 @@ final class ConfirmClicks {
     /**
      * Registers a click; returns true when the action is confirmed and should fire.
      */
-    boolean click() {
+    public boolean click() {
         long now = System.currentTimeMillis();
         if (now - lastClickMillis > windowMillis) {
             clicksLeft = requiredClicks;
@@ -41,7 +42,7 @@ final class ConfirmClicks {
     /**
      * Call every frame; disarms once the window has elapsed.
      */
-    void tickTimeout() {
+    public void tickTimeout() {
         if (isArmed() && System.currentTimeMillis() - lastClickMillis > windowMillis) {
             clicksLeft = requiredClicks;
             onStateChanged.run();
@@ -51,18 +52,18 @@ final class ConfirmClicks {
     /**
      * Force disarm (e.g. when the target list becomes empty).
      */
-    void disarm() {
+    public void disarm() {
         if (isArmed()) {
             clicksLeft = requiredClicks;
             onStateChanged.run();
         }
     }
 
-    boolean isArmed() {
+    public boolean isArmed() {
         return clicksLeft < requiredClicks;
     }
 
-    int clicksLeft() {
+    public int clicksLeft() {
         return clicksLeft;
     }
 }

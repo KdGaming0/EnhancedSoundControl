@@ -45,20 +45,43 @@ final class TweakSliderGroup {
 
         this.volumeSlider = new PercentSlider(volumeX, volumeY, volumeWidth, 20, "slider.volume",
                 0, SoundTweaks.MAX_VOLUME, SoundTweaks.DEFAULT_VOLUME, false,
-                percent -> applySlidersToStore());
+                percent -> {
+                    applySlidersToStore();
+                    updateTestTooltip();
+                });
         this.frequencySlider = new PercentSlider(frequencyX, frequencyY, frequencyWidth, 20, "slider.frequency",
                 0, SoundTweaks.MAX_FREQUENCY, SoundTweaks.DEFAULT_FREQUENCY, true,
                 percent -> applySlidersToStore());
         this.testButton = new SilentButton(testX, testY, testWidth, 20,
                 Lang.text("test"), button -> {
             Identifier selected = sound.get();
-            if (selected != null) SoundTweaks.preview(selected, volumeSlider.getPercent());
+            if (selected != null) SoundTweaks.preview(selected, testVolume());
         });
 
         String suffix = perIsland ? ".tooltip.island" : ".tooltip";
         volumeSlider.setTooltip(Tooltip.create(Lang.text("slider.volume" + suffix)));
         frequencySlider.setTooltip(Tooltip.create(Lang.text("slider.frequency" + suffix)));
-        testButton.setTooltip(Tooltip.create(Lang.text("test" + suffix)));
+        updateTestTooltip();
+    }
+
+    /**
+     * A muted sound still previews audibly, at full volume, so you can hear what
+     * you are about to allow/unmute instead of testing silence.
+     */
+    private int testVolume() {
+        int percent = volumeSlider.getPercent();
+        return percent > 0 ? percent : SoundTweaks.DEFAULT_VOLUME;
+    }
+
+    /**
+     * Keeps the tooltip stating the volume Test will actually use — including
+     * when that differs from the slider because the sound is muted.
+     */
+    private void updateTestTooltip() {
+        int percent = volumeSlider.getPercent();
+        testButton.setTooltip(Tooltip.create(percent > 0
+                ? Lang.text("test.tooltip.level", percent)
+                : Lang.text("test.tooltip.muted", SoundTweaks.DEFAULT_VOLUME)));
     }
 
     /**
@@ -76,6 +99,7 @@ final class TweakSliderGroup {
         SoundTweaks.Tweak tweak = SoundTweaks.resolveForTarget(selected, mode);
         volumeSlider.setPercent(tweak.volume());
         frequencySlider.setPercent(tweak.frequency());
+        updateTestTooltip();
         lastSeenRevision = SoundTweaks.revision();
         lastSound = selected;
         lastScope = mode;

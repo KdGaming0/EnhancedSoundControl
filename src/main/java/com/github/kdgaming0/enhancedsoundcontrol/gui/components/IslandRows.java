@@ -36,7 +36,7 @@ final class IslandRows {
         if (sound == null) return;
         String summary = SoundTweaks.getScoped(sound, mode).summarize();
         if (summary.isEmpty() && SoundTweaks.hasIslandOverride(sound, mode)) {
-            summary = Lang.get("island.vanilla");
+            summary = Lang.get(SoundTweaks.isSilentMode() ? "island.muted" : "island.vanilla");
         }
         if (!summary.isEmpty()) {
             guiGraphics.text(font, summary, x + width - 5 - font.width(summary), textY,

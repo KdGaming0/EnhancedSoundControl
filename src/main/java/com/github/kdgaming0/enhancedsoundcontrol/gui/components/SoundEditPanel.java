@@ -29,6 +29,7 @@ public class SoundEditPanel extends EmptyComponent {
     private static final int BASE_HEIGHT = 60;
 
     private final SoundControlState state;
+    private final boolean skyBlock;
     private final TweakSliderGroup sliders;
     private final ButtonWidget resetButton;
     private final @Nullable ButtonWidget islandButton;
@@ -51,7 +52,7 @@ public class SoundEditPanel extends EmptyComponent {
         super(0, 0, width, panelHeight());
         this.state = state;
 
-        boolean skyBlock = HypixelLocation.isOnSkyBlock();
+        this.skyBlock = HypixelLocation.isOnSkyBlock();
         int slidersY = 34;
 
         final int gap = 4;
@@ -61,7 +62,12 @@ public class SoundEditPanel extends EmptyComponent {
         this.resetButton = new ButtonWidget(cursor, 6, 55, 20,
                 Lang.text("panel.reset"), button -> {
             Identifier selected = state.getSelectedId();
-            if (selected != null) SoundTweaks.resetScoped(selected, null);
+            if (selected == null) return;
+            if (SoundTweaks.isSilentMode() && SoundTweaks.get(selected).isBaseline()) {
+                SoundTweaks.setScoped(selected, null, SoundTweaks.DEFAULT);
+            } else {
+                SoundTweaks.resetScoped(selected, null);
+            }
         });
         cursor -= 55 + gap;
 
@@ -75,9 +81,6 @@ public class SoundEditPanel extends EmptyComponent {
         this.addWidget(sliders.frequencySlider);
         this.addWidget(sliders.testButton);
         this.addWidget(resetButton);
-
-        resetButton.setTooltip(Tooltip.create(Lang.text(
-                skyBlock ? "panel.reset.tooltip.skyblock" : "panel.reset.tooltip")));
 
         if (skyBlock) {
             cursor -= 120 + gap;
@@ -135,7 +138,8 @@ public class SoundEditPanel extends EmptyComponent {
 
         guiGraphics.text(font, cachedName, x, y + 7, UiColors.TITLE, true);
         int markerX = x + cachedNameWidth;
-        resetButton.active = cachedModified;
+        // In silent mode the button always does something: Allow when muted, Mute when allowed.
+        resetButton.active = cachedModified || SoundTweaks.isSilentMode();
         if (cachedModified) {
             guiGraphics.text(font, cachedModifiedText, markerX, y + 7, UiColors.ACCENT, true);
             markerX += cachedModifiedWidth;
@@ -147,12 +151,14 @@ public class SoundEditPanel extends EmptyComponent {
     }
 
     private void refreshCache(Identifier selected, Font font) {
+        boolean silent = SoundTweaks.isSilentMode();
         int textMaxWidth = buttonRowStart - 10;
         cachedName = font.plainSubstrByWidth(SoundNames.displayName(selected), textMaxWidth);
         cachedNameWidth = font.width(cachedName);
-        cachedModified = !SoundTweaks.get(selected).isDefault();
-        cachedModifiedText = cachedModified ? Lang.get("panel.modified") : "";
+        cachedModified = !SoundTweaks.get(selected).isBaseline();
+        cachedModifiedText = cachedModified ? Lang.get(silent ? "panel.allowed" : "panel.modified") : "";
         cachedModifiedWidth = cachedModified ? font.width(cachedModifiedText) : 0;
+        refreshResetButton(silent);
 
         Set<String> overrides = SoundTweaks.islandModes(selected);
         cachedOverridesText = overrides.isEmpty() ? "" : Lang.get("panel.edited_on", overrideHint(overrides));
@@ -165,6 +171,25 @@ public class SoundEditPanel extends EmptyComponent {
         String subline = Lang.get("panel.subline", SoundNames.idForDisplay(selected),
                 SoundNames.categoryLabel(SoundNames.categoryOf(selected)));
         cachedSubline = font.plainSubstrByWidth(subline, textMaxWidth);
+    }
+
+    /**
+     * Reset / Mute / Allow, depending on the mode and whether the sound already
+     * deviates from the baseline.
+     */
+    private void refreshResetButton(boolean silent) {
+        if (!silent) {
+            resetButton.setMessage(Lang.text("panel.reset"));
+            resetButton.setTooltip(Tooltip.create(Lang.text(
+                    skyBlock ? "panel.reset.tooltip.skyblock" : "panel.reset.tooltip")));
+        } else if (cachedModified) {
+            resetButton.setMessage(Lang.text("panel.mute"));
+            resetButton.setTooltip(Tooltip.create(Lang.text(
+                    skyBlock ? "panel.mute.tooltip.skyblock" : "panel.mute.tooltip")));
+        } else {
+            resetButton.setMessage(Lang.text("panel.allow"));
+            resetButton.setTooltip(Tooltip.create(Lang.text("panel.allow.tooltip")));
+        }
     }
 
     private void setWidgetsVisible(boolean visible) {

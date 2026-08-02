@@ -8,6 +8,15 @@ public class EnhancedSoundControlConfig extends MidnightConfig {
     @Entry(category = CATEGORY_GENERAL)
     public static boolean modEnabled = true;
 
+    /**
+     * Flips the whole mod between its two profiles: off, sounds play unless you
+     * change them; on, sounds are muted unless you allow them. Read on the sound
+     * engine's threads via SoundTweaks, and toggled from the sound menu's mode
+     * button as well as from here.
+     */
+    @Entry(category = CATEGORY_GENERAL)
+    public static boolean silentMode = false;
+
     @Entry(category = CATEGORY_GENERAL)
     public static boolean liveUpdateRecentList = false;
 
