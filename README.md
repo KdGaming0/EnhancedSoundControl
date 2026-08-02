@@ -12,7 +12,7 @@
 
 # Enhanced Sound Control
 
-**Precise control over every sound in the game — per-sound volume slider from 0–200%, adjustable play frequency, all from one searchable menu. Press ***N*** or do ***/soundcontrol*** in chat to open the menu**
+**Precise control over every sound in the game — per-sound volume slider from 0–200%, adjustable play frequency, and a silent mode that mutes everything except the sounds you allow, all from one searchable menu. Press ***N*** or do ***/soundcontrol*** in chat to open the menu**
 </div>
 
 ## Features
@@ -35,6 +35,13 @@ Everything you've tweaked in one place, with a summary of each change ("Vol 70% 
 ### Edit Panel
 Select any sound to get **Volume** and **Frequency** sliders, a **Test** button that previews the sound with your volume tweak applied, and a **Reset** button. The menu is styled after modern vanilla screens and changes save automatically.
 
+### Silent Mode
+Flip the mod around: instead of muting the sounds you don't want, **everything starts muted** and you turn up only the ones you want to hear. Switch between **Normal** and **Silent** with the mode button in the top-left of the menu.
+
+- **Each mode keeps its own separate list.** Switching back and forth never loses your work — your Normal mode tweaks stay exactly as they were while you build up your allowed sounds, and the other way round.
+
+Great for building a minimal soundscape, recording, or cutting out everything but the few cues you actually care about.
+
 ### Per-Island Overrides (Hypixel SkyBlock)
 On Hypixel SkyBlock, any sound can additionally have **different values on specific islands** — for example, mute block-breaking sounds in the Garden while keeping them normal everywhere else.
 
@@ -44,7 +51,7 @@ How it works:
 - On SkyBlock the edit panel gains an **"Edit per island"** button. It opens an island editor in place of the sound list: pick an island on the left, and set that island's own Volume/Frequency sliders on the right. An island starts out *Using Everywhere values*; the moment you move a slider it gets its own override, and **Remove override** takes it back.
 - A **"Copy to..."** button lets you copy the values you're looking at to any number of other islands in one go — nothing is written until you confirm.
 
-While you're on an island, its overrides apply; everywhere else (and outside SkyBlock) the Everywhere values apply.
+While you're on an island, its overrides apply; everywhere else (and outside SkyBlock) the Everywhere values apply. This works in Silent Mode too, where the island editor's button becomes **Allow here** / **Mute here** — so a sound can be allowed on one island and stay muted on the rest.
 
 ---
 
@@ -55,10 +62,21 @@ Open the sound menu with **`/soundcontrol`** or **N**. Settings are available vi
 | Option | Description |
 |--------|-------------|
 | Mod Enabled | Master toggle for all sound tweaks. |
+| Silent Mode | Off: every sound plays, except the ones you change. On: every sound is muted, except the ones you allow. Each mode keeps its own list. |
 | Live-Update Recent List | Refresh the Recent tab as new sounds play. |
 | Strip "minecraft:" Namespace | Show `entity.creeper.hurt` instead of `minecraft:entity.creeper.hurt`. |
 | Re-Roll Looping Sounds | Re-roll the frequency check on every loop instead of once per sound. |
+| Require Modifier Key | Only open the menu while an extra key is held, so **N** stays free for other uses. |
 | Recent List Size | How many recent sounds to remember (10–50). |
+
+### Keybinds
+
+Both keys are rebindable in **Options → Controls → Key Binds**.
+
+| Keybind | Default | Description |
+|---------|---------|-------------|
+| Open menu | **N** | Opens the sound control menu. |
+| Modifier key | **Left Alt** | The extra key to hold, when **Require Modifier Key** is enabled. |
 
 Per-sound tweaks (including island overrides) are stored separately in `config/enhancedsoundcontrol.tweaks.json`.
 

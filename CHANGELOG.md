@@ -1,5 +1,4 @@
-#
-0.2.0
+# 0.2.0
 
 ## ✨ New
 
@@ -12,11 +11,11 @@
 
 - **Frequency now plays nicely with other mods.** Turning a sound's frequency down used to stop the sound before anything else in the game could notice it, which could quietly break other mods that react to sounds. Frequency now silences those plays instead of hiding them, so other mods keep working normally while you still hear nothing.
 
-## 0.1.1
+# 0.1.1
 
 - Changed the default keybind to open the menu from **K** to **N** to avoid conflicts with other mods.
 - A few internal changes to make the code cleaner and easier to maintain.
 
-## 0.1.0
+# 0.1.0
 
 - Initial Release
