@@ -104,8 +104,17 @@ If you'd like to support continued development, you can do so on **Ko-fi** — e
 
 ## Acknowledgements
 
+### Runtime dependencies
+
 - [UI Lib](https://daqem.com/projects/ui-lib) by Daqem — the menu framework
 - [MidnightLib](https://midnightdust.eu/wiki/midnightlib/) by MidnightDust — configuration
 - [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron — Hypixel Mod API client used for SkyBlock island detection
+
+### Feature and design inspiration
+
+- [Sound Controller](https://github.com/BVengo/sound-controller) by BVengo — the individual per-sound volume workflow, the distinctive 0–200% volume range and amplification marker, searchable and modified-sound management, preview/reset controls, and the general approach of applying per-sound playback-volume adjustments
+- [SoundsBeGone](https://github.com/meza/SoundsBeGone) by Meza — the recently played sound workflow and configurable playback frequency for repetitive sounds
+
+These projects influenced feature and interaction design. Enhanced Sound Control has its own implementation, UI, storage format, and SkyBlock-specific functionality.
 
 > AI tools were extensively used during the creation of this project.
