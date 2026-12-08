@@ -1,10 +1,8 @@
 {
   "required": true,
   "package": "com.github.kdgaming0.enhancedsoundcontrol.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": [
-    "SoundEngineMixin"
-  ],
+  "compatibilityLevel": "${java}",
+  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

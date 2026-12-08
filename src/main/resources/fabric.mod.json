@@ -27,7 +27,7 @@
     "fabricloader": ">=${loader_version}",
     "minecraft": "${minecraft}",
     "fabric-api": "*",
-    "midnightlib": ">=1.9.3",
+    "midnightlib": ">=1.10.0",
     "uilib": ">=${uilib}"
   }
 }

@@ -1,3 +1,7 @@
+# Unreleased
+
+- Added support for Minecraft 26.3.
+
 # 0.2.0
 
 ## ✨ New
