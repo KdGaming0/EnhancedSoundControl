@@ -17,7 +17,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,10 +46,10 @@ public class EnhancedSoundControl implements ClientModInitializer {
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         KeyMapping openMenuModifier = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.enhancedsoundcontrol.open_menu_modifier",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, keyCategory));
+                InputConstants.Type.KEYSYM, InputConstants.KEY_LALT, keyCategory));
         KeyMapping openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.enhancedsoundcontrol.open_menu",
-                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, keyCategory));
+                InputConstants.Type.KEYSYM, InputConstants.KEY_N, keyCategory));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SoundTweaks.tick();

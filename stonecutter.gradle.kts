@@ -20,9 +20,13 @@ stonecutter parameters {
         // 26.2 split the HUD out of Gui: mc.gui is the screen manager, mc.gui.hud the HUD.
         replace("mc.gui.getChat()", "mc.gui.hud.getChat()")
     }
+
+    replacements.string(eval(node.metadata.version, ">=26.3")) {
+        replace("InputConstants.Type.KEYSYM", "InputConstants.Type.KEYBOARD")
+    }
 }
 
-val releaseVersions = listOf("26.1", "26.2")
+val releaseVersions = listOf("26.1", "26.2", "26.3")
 
 stonecutter tasks {
     order("publishMods")
