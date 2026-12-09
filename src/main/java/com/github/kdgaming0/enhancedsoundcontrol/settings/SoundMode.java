@@ -15,12 +15,16 @@ public enum SoundMode {
         this.baseline = baseline;
     }
 
-    /** Key used for this mode in the JSON file. */
+    /**
+     * Key used for this mode in the JSON file.
+     */
     public String id() {
         return id;
     }
 
-    /** Value of every sound that has no setting in this mode. */
+    /**
+     * Value of every sound that has no setting in this mode.
+     */
     public SoundTweak baseline() {
         return baseline;
     }

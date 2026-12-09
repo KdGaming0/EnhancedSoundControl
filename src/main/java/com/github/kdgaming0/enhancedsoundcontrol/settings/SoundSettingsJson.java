@@ -1,12 +1,7 @@
 package com.github.kdgaming0.enhancedsoundcontrol.settings;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -30,7 +25,9 @@ public final class SoundSettingsJson {
 
     public static final int CURRENT_VERSION = 1;
 
-    /** Index {@code n} upgrades a file from version {@code n + 1} to {@code n + 2}. */
+    /**
+     * Index {@code n} upgrades a file from version {@code n + 1} to {@code n + 2}.
+     */
     private static final List<UnaryOperator<JsonObject>> MIGRATIONS = List.of();
 
     static {
@@ -77,8 +74,10 @@ public final class SoundSettingsJson {
         }
 
         if (!root.has(VERSION)) {
-            EnhancedSoundControl.LOGGER.warn("{} is from an older version of the mod and cannot be read", file);
-            return moveAsideAndStartEmpty(file, "legacy-" + LocalDateTime.now().format(BACKUP_TIME));
+            EnhancedSoundControl.LOGGER.info("{} is from an earlier release of the mod, converting it", file);
+            Skips skips = new Skips();
+            SoundSettings settings = decode(fromRelease(root), skips);
+            return rewriteKeepingBackup(file, settings, "legacy-" + LocalDateTime.now().format(BACKUP_TIME));
         }
 
         int version = readVersion(root);
@@ -89,16 +88,117 @@ public final class SoundSettingsJson {
         if (version > CURRENT_VERSION) {
             EnhancedSoundControl.LOGGER.warn("{} was written by a newer version of the mod (schema {}), "
                     + "loading what is understood and not saving changes this session", file, version);
-            return new Loaded(decode(root), false);
+            return new Loaded(decode(root, new Skips()), false);
         }
 
         for (; version < CURRENT_VERSION; version++) {
             root = MIGRATIONS.get(version - 1).apply(root);
         }
-        return new Loaded(decode(root), true);
+        Skips skips = new Skips();
+        SoundSettings settings = decode(root, skips);
+        if (skips.any) {
+            return rewriteKeepingBackup(file, settings, "invalid-" + LocalDateTime.now().format(BACKUP_TIME));
+        }
+        return new Loaded(settings, true);
     }
 
-    /** Writes to a temporary file first, so a crash mid-save leaves the previous file intact. */
+    /**
+     * Copies the file aside, then writes {@code settings} over it straight away, so the copy is made once
+     * and not again at every launch. When the copy fails nothing is saved this session.
+     */
+    private static Loaded rewriteKeepingBackup(Path file, SoundSettings settings, String suffix) {
+        Path backup = file.resolveSibling(file.getFileName() + "." + suffix);
+        try {
+            Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+            EnhancedSoundControl.LOGGER.warn("Kept the original sound settings file as {}", backup);
+        } catch (IOException e) {
+            EnhancedSoundControl.LOGGER.error("Could not back up {}, sound settings will not be saved this session", file, e);
+            return new Loaded(settings, false);
+        }
+        try {
+            save(file, settings);
+        } catch (IOException e) {
+            EnhancedSoundControl.LOGGER.error("Could not rewrite {}", file, e);
+        }
+        return new Loaded(settings, true);
+    }
+
+    /**
+     * Set while decoding when any part of the file was skipped.
+     */
+    private static final class Skips {
+        private boolean any;
+
+        private void skip(String message, Object... args) {
+            any = true;
+            EnhancedSoundControl.LOGGER.warn(message, args);
+        }
+    }
+
+    private static final int RELEASE_DEFAULT = 100;
+
+    /**
+     * The release's file in this schema, for {@link #decode}. Island names are dropped: they are re-learned on visit.
+     */
+    private static JsonObject fromRelease(JsonObject root) {
+        JsonObject normal;
+        JsonObject silent = null;
+        JsonObject profiles = objectOrNull(root, PROFILES);
+        if (profiles != null) {
+            normal = objectOrNull(profiles, SoundMode.NORMAL.id());
+            silent = objectOrNull(profiles, SoundMode.SILENT.id());
+        } else if (objectOrNull(root, SOUNDS) != null) {
+            normal = objectOrNull(root, SOUNDS);
+        } else {
+            normal = root;
+        }
+
+        JsonObject converted = new JsonObject();
+        converted.addProperty(VERSION, CURRENT_VERSION);
+        JsonObject newProfiles = new JsonObject();
+        newProfiles.add(SoundMode.NORMAL.id(), releaseProfile(normal, profiles != null || normal != root));
+        newProfiles.add(SoundMode.SILENT.id(), releaseProfile(silent, true));
+        converted.add(PROFILES, newProfiles);
+        return converted;
+    }
+
+    private static JsonObject releaseProfile(JsonObject sounds, boolean withIslands) {
+        JsonObject converted = new JsonObject();
+        if (sounds != null) {
+            for (Map.Entry<String, JsonElement> sound : sounds.entrySet()) {
+                if (!sound.getValue().isJsonObject()) {
+                    continue;
+                }
+                JsonObject old = sound.getValue().getAsJsonObject();
+                JsonObject entry = new JsonObject();
+                entry.add(EVERYWHERE, releaseTweak(old));
+                JsonObject islands = objectOrNull(old, ISLANDS);
+                if (withIslands && islands != null) {
+                    JsonObject newIslands = new JsonObject();
+                    for (Map.Entry<String, JsonElement> island : islands.entrySet()) {
+                        newIslands.add(island.getKey(), island.getValue().isJsonObject()
+                                ? releaseTweak(island.getValue().getAsJsonObject()) : island.getValue());
+                    }
+                    entry.add(ISLANDS, newIslands);
+                }
+                converted.add(sound.getKey(), entry);
+            }
+        }
+        JsonObject profile = new JsonObject();
+        profile.add(SOUNDS, converted);
+        return profile;
+    }
+
+    private static JsonObject releaseTweak(JsonObject old) {
+        JsonObject tweak = new JsonObject();
+        tweak.add(VOLUME, old.has(VOLUME) ? old.get(VOLUME) : new JsonPrimitive(RELEASE_DEFAULT));
+        tweak.add(FREQUENCY, old.has(FREQUENCY) ? old.get(FREQUENCY) : new JsonPrimitive(RELEASE_DEFAULT));
+        return tweak;
+    }
+
+    /**
+     * Writes to a temporary file first, so a crash mid-save leaves the previous file intact.
+     */
     public static void save(Path file, SoundSettings settings) throws IOException {
         Files.createDirectories(file.getParent());
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -130,7 +230,7 @@ public final class SoundSettingsJson {
         return element.getAsInt();
     }
 
-    private static SoundSettings decode(JsonObject root) {
+    private static SoundSettings decode(JsonObject root, Skips skips) {
         SoundSettings settings = SoundSettings.EMPTY;
         JsonObject profiles = objectOrNull(root, PROFILES);
         if (profiles == null) {
@@ -140,45 +240,68 @@ public final class SoundSettingsJson {
             JsonObject profile = objectOrNull(profiles, mode.id());
             JsonObject sounds = profile == null ? null : objectOrNull(profile, SOUNDS);
             if (sounds != null) {
-                settings = settings.withProfile(mode, decodeProfile(mode, sounds));
+                settings = settings.withProfile(mode, decodeProfile(mode, sounds, skips));
             }
         }
         return settings;
     }
 
-    private static SoundProfile decodeProfile(SoundMode mode, JsonObject sounds) {
+    private static SoundProfile decodeProfile(SoundMode mode, JsonObject sounds, Skips skips) {
         Map<Identifier, SoundEntry> entries = new HashMap<>();
         for (Map.Entry<String, JsonElement> json : sounds.entrySet()) {
             Identifier sound = Identifier.tryParse(json.getKey());
             if (sound == null) {
-                EnhancedSoundControl.LOGGER.warn("Skipping sound setting with invalid id '{}'", json.getKey());
+                skips.skip("Skipping sound setting with invalid id '{}'", json.getKey());
                 continue;
             }
-            try {
-                SoundEntry entry = decodeEntry(json.getValue(), mode.baseline()).normalized(mode.baseline());
-                if (!entry.isEmpty()) {
-                    entries.put(sound, entry);
-                }
-            } catch (JsonParseException | IllegalArgumentException e) {
-                EnhancedSoundControl.LOGGER.warn("Skipping invalid {} setting for {}: {}", mode.id(), sound, e.getMessage());
+            if (!json.getValue().isJsonObject()) {
+                skips.skip("Skipping invalid {} setting for {}: not an object", mode.id(), sound);
+                continue;
+            }
+            SoundEntry entry = decodeEntry(mode, sound, json.getValue().getAsJsonObject(), skips)
+                    .normalized(mode.baseline());
+            if (!entry.isEmpty()) {
+                entries.put(sound, entry);
             }
         }
         return new SoundProfile(entries);
     }
 
-    private static SoundEntry decodeEntry(JsonElement element, SoundTweak defaults) {
-        JsonObject json = requireObject(element, "sound setting");
+    /**
+     * Each value is read on its own, so one bad island or Everywhere value doesn't take the rest with it.
+     */
+    private static SoundEntry decodeEntry(SoundMode mode, Identifier sound, JsonObject json, Skips skips) {
+        SoundTweak defaults = mode.baseline();
         SoundEntry entry = SoundEntry.EMPTY;
 
         JsonElement everywhere = json.get(EVERYWHERE);
         if (everywhere != null && !everywhere.isJsonNull()) {
-            entry = entry.with(SoundScope.EVERYWHERE, decodeTweak(everywhere, defaults));
+            try {
+                entry = entry.with(SoundScope.EVERYWHERE, decodeTweak(everywhere, defaults));
+            } catch (JsonParseException e) {
+                skips.skip("Skipping invalid {} Everywhere value for {}: {}", mode.id(), sound, e.getMessage());
+            }
         }
 
         JsonElement islands = json.get(ISLANDS);
         if (islands != null && !islands.isJsonNull()) {
-            for (Map.Entry<String, JsonElement> island : requireObject(islands, ISLANDS).entrySet()) {
-                entry = entry.with(SoundScope.ofIsland(island.getKey()), decodeTweak(island.getValue(), defaults));
+            if (!islands.isJsonObject()) {
+                skips.skip("Skipping invalid {} island values for {}: not an object", mode.id(), sound);
+                return entry;
+            }
+            for (Map.Entry<String, JsonElement> island : islands.getAsJsonObject().entrySet()) {
+                try {
+                    SoundScope scope = SoundScope.ofIsland(island.getKey());
+                    if (entry.get(scope) != null) {
+                        skips.skip("Skipping {} value for {} on island '{}': that island is already set as '{}'",
+                                mode.id(), sound, island.getKey(), scope.island());
+                        continue;
+                    }
+                    entry = entry.with(scope, decodeTweak(island.getValue(), defaults));
+                } catch (JsonParseException | IllegalArgumentException e) {
+                    skips.skip("Skipping invalid {} value for {} on island '{}': {}",
+                            mode.id(), sound, island.getKey(), e.getMessage());
+                }
             }
         }
         return entry;

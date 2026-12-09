@@ -24,12 +24,16 @@ public record SoundSettings(Map<SoundMode, SoundProfile> profiles) {
         return profile(mode).get(sound);
     }
 
-    /** Stores the entry after dropping data that equals the mode baseline. */
+    /**
+     * Stores the entry after dropping data that equals the mode baseline.
+     */
     public SoundSettings withEntry(SoundMode mode, Identifier sound, SoundEntry entry) {
         return withProfile(mode, profile(mode).with(sound, entry.normalized(mode.baseline())));
     }
 
-    /** Empty profiles are never stored, so two snapshots with the same settings are always equal. */
+    /**
+     * Empty profiles are never stored, so two snapshots with the same settings are always equal.
+     */
     public SoundSettings withProfile(SoundMode mode, SoundProfile profile) {
         if (profile.equals(profile(mode))) {
             return this;

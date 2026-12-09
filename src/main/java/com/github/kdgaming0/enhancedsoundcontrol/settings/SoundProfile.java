@@ -20,7 +20,9 @@ public record SoundProfile(Map<Identifier, SoundEntry> sounds) {
         return sounds.getOrDefault(sound, SoundEntry.EMPTY);
     }
 
-    /** Stores the entry, or removes the sound when the entry is empty. */
+    /**
+     * Stores the entry, or removes the sound when the entry is empty.
+     */
     public SoundProfile with(Identifier sound, SoundEntry entry) {
         if (entry.isEmpty() && !sounds.containsKey(sound)) {
             return this;

@@ -17,7 +17,9 @@ public record SoundEntry(SoundTweak everywhere, Map<String, SoundTweak> islands)
         islands = Map.copyOf(islands);
     }
 
-    /** The value stored for the scope, or {@code null} if that scope has none. */
+    /**
+     * The value stored for the scope, or {@code null} if that scope has none.
+     */
     public SoundTweak get(SoundScope scope) {
         return scope.isEverywhere() ? everywhere : islands.get(scope.island());
     }

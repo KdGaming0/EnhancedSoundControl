@@ -38,24 +38,39 @@ public final class SoundSettingsStore {
         return current;
     }
 
-    /** The value a sound should play with. See {@link SoundSettings#resolve}. */
+    /**
+     * The value a sound should play with. See {@link SoundSettings#resolve}.
+     */
     public SoundTweak resolve(SoundMode mode, Identifier sound, SoundScope location) {
         return current.resolve(mode, sound, location);
     }
 
-    /** What the sliders for this scope show: its own value, or what it falls back to when it has none. */
+    /**
+     * What the sliders for this scope show: its own value, or what it falls back to when it has none.
+     */
     public SoundTweak get(SoundMode mode, Identifier sound, SoundScope scope) {
         SoundSettings settings = current;
         SoundTweak value = settings.entry(mode, sound).get(scope);
         return value != null ? value : fallback(settings, mode, sound, scope);
     }
 
-    /** False means the scope has no value of its own, e.g. an island "Using Everywhere values". */
+    /**
+     * What the scope goes back to when reset: the mode baseline for Everywhere, the Everywhere value for an island.
+     */
+    public SoundTweak fallback(SoundMode mode, Identifier sound, SoundScope scope) {
+        return fallback(current, mode, sound, scope);
+    }
+
+    /**
+     * False means the scope has no value of its own, e.g. an island "Using Everywhere values".
+     */
     public boolean hasValue(SoundMode mode, Identifier sound, SoundScope scope) {
         return current.entry(mode, sound).get(scope) != null;
     }
 
-    /** Every sound with at least one setting in the mode, for the Edited tab. */
+    /**
+     * Every sound with at least one setting in the mode, for the Edited tab.
+     */
     public Map<Identifier, SoundEntry> edited(SoundMode mode) {
         return current.profile(mode).sounds();
     }
@@ -67,7 +82,9 @@ public final class SoundSettingsStore {
         update(settings -> set(settings, mode, sound, scope, tweak));
     }
 
-    /** Applies the same value to several islands at once, as confirmed in the "Copy to..." dialog. */
+    /**
+     * Applies the same value to several islands at once, as confirmed in the "Copy to..." dialog.
+     */
     public void copyToIslands(SoundMode mode, Identifier sound, SoundTweak tweak, Collection<String> islands) {
         Objects.requireNonNull(tweak, "tweak");
         update(settings -> {
@@ -88,7 +105,9 @@ public final class SoundSettingsStore {
         update(settings -> resetFrequency(settings, mode, sound, scope));
     }
 
-    /** Removes the scope's value. For an island this is "Remove override". */
+    /**
+     * Removes the scope's value. For an island this is "Remove override".
+     */
     public void reset(SoundMode mode, Identifier sound, SoundScope scope) {
         update(settings -> reset(settings, mode, sound, scope));
     }
@@ -118,7 +137,9 @@ public final class SoundSettingsStore {
         dirty = false;
     }
 
-    /** Call once per client tick. Saves shortly after the last change, so a slider drag causes a single write. */
+    /**
+     * Call once per client tick. Saves shortly after the last change, so a slider drag causes a single write.
+     */
     public void tick() {
         if (dirty && --ticksUntilSave <= 0) {
             saveIfDirty();
@@ -164,7 +185,9 @@ public final class SoundSettingsStore {
         return resetField(settings, mode, sound, scope, (value, fallback) -> value.withFrequency(fallback.frequency()));
     }
 
-    /** Resets one field of the scope's value to what the scope falls back to. The value itself is kept. */
+    /**
+     * Resets one field of the scope's value to what the scope falls back to. The value itself is kept.
+     */
     private static SoundSettings resetField(SoundSettings settings, SoundMode mode, Identifier sound, SoundScope scope,
                                             BinaryOperator<SoundTweak> resetter) {
         SoundTweak value = settings.entry(mode, sound).get(scope);
@@ -204,7 +227,9 @@ public final class SoundSettingsStore {
         return settings;
     }
 
-    /** Everywhere falls back to the mode baseline; an island falls back to the sound's Everywhere value. */
+    /**
+     * Everywhere falls back to the mode baseline; an island falls back to the sound's Everywhere value.
+     */
     private static SoundTweak fallback(SoundSettings settings, SoundMode mode, Identifier sound, SoundScope scope) {
         if (scope.isEverywhere()) {
             return mode.baseline();
