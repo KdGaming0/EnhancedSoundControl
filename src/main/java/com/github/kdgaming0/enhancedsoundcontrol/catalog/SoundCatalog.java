@@ -71,7 +71,7 @@ public final class SoundCatalog {
      */
     public CatalogEntry entryFor(Identifier id) {
         CatalogEntry entry = byId.get(id);
-        return entry != null ? entry : new CatalogEntry(id, Component.literal(id.toString()), Set.of(guessCategory(id)));
+        return entry != null ? entry : new CatalogEntry(id, Component.literal(SoundIds.display(id)), Set.of(guessCategory(id)));
     }
 
     public int size() {
@@ -80,7 +80,7 @@ public final class SoundCatalog {
 
     private static Component nameOf(WeighedSoundEvents event, Identifier id) {
         Component subtitle = event != null ? event.getSubtitle() : null;
-        return subtitle != null ? subtitle : Component.literal(id.toString());
+        return subtitle != null ? subtitle : Component.literal(SoundIds.display(id));
     }
 
     private static Set<SoundSource> categoriesOf(Identifier id, Set<SoundSource> heard) {

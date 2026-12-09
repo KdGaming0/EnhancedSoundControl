@@ -6,6 +6,7 @@ import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
+import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayDescription;
 import com.github.kdgaming0.enhancedsoundcontrol.island.VisitedIslands;
@@ -248,7 +249,7 @@ public class SoundDetailPanel extends AbstractComponent {
             return;
         }
         CatalogEntry entry = catalog.get(selected);
-        Component name = entry != null ? entry.name() : Component.literal(selected.toString());
+        Component name = entry != null ? entry.name() : Component.literal(SoundIds.display(selected));
         EnhancedSoundControl.SOUND_FINDER.start(selected, name, Util.getMillis());
         Minecraft.getInstance().gui.setScreen(null);
     }
@@ -290,9 +291,9 @@ public class SoundDetailPanel extends AbstractComponent {
         }
 
         CatalogEntry entry = catalog.get(selected);
-        String name = entry != null ? entry.name().getString() : selected.toString();
+        String name = entry != null ? entry.name().getString() : SoundIds.display(selected);
         graphics.text(font, Text.ellipsize(font, name, textWidth), x, y, NAME_COLOR, false);
-        graphics.text(font, Text.ellipsize(font, selected.toString(), textWidth), x, y + LINE, ID_COLOR, false);
+        graphics.text(font, Text.ellipsize(font, SoundIds.display(selected), textWidth), x, y + LINE, ID_COLOR, false);
         graphics.text(font, Text.ellipsize(font, heardLine(selected), textWidth), x, y + 2 * LINE, HEARD_COLOR, false);
 
         if (skyBlock) {

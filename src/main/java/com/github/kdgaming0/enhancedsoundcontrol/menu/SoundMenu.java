@@ -1,26 +1,31 @@
 package com.github.kdgaming0.enhancedsoundcontrol.menu;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
+import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import eu.midnightdust.lib.config.MidnightConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 /**
- * Ways into the sound menu: the open key (N by default) and {@code /soundcontrol}.
+ * Ways into the sound menu: the open key (Left Alt + S by default; the modifier is a setting, so other
+ * mods and vanilla can use the same key) and {@link SoundControlCommand}, which can also open the settings.
  *
- * <p>Both only request the menu; it opens at the end of the client tick. A command runs while chat is
- * still open and chat closes itself right after, so opening the screen directly from the command would
- * be undone immediately. Funnelling the key through the same request keeps one code path.
+ * <p>All of them only request a screen. A key press opens it at the start of the client tick, before the
+ * player moves: opening a screen releases held keys, so a key shared with movement (S walks backwards)
+ * doesn't move the player for a tick first. A command runs while chat is still open and chat closes itself
+ * right after, so its request waits for the end of the tick.
  */
 public final class SoundMenu {
 
-    private static final String COMMAND = "soundcontrol";
-
-    private static boolean openRequested;
+    private static @Nullable Supplier<Screen> requested;
 
     private SoundMenu() {
     }
@@ -30,26 +35,35 @@ public final class SoundMenu {
                 Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "main"));
         KeyMapping openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + EnhancedSoundControl.MOD_ID + ".open_menu",
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_N, category));
+                InputConstants.Type.KEYBOARD, InputConstants.KEY_S, category));
 
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
-                dispatcher.register(ClientCommands.literal(COMMAND).executes(context -> {
-                    requestOpen();
-                    return 1;
-                })));
-
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
-                requestOpen();
+                if (ModConfig.modifierKey.isHeld()) {
+                    requestOpen();
+                }
             }
-            if (openRequested) {
-                openRequested = false;
-                client.gui.setScreen(new SoundMenuScreen());
-            }
+            openIfRequested(client);
         });
+        ClientTickEvents.END_CLIENT_TICK.register(SoundMenu::openIfRequested);
+    }
+
+    private static void openIfRequested(Minecraft client) {
+        if (requested != null) {
+            Screen screen = requested.get();
+            requested = null;
+            client.gui.setScreen(screen);
+        }
     }
 
     public static void requestOpen() {
-        openRequested = true;
+        requested = SoundMenuScreen::new;
+    }
+
+    /**
+     * The mod's settings, with no parent: closing them returns to the game.
+     */
+    public static void requestOpenSettings() {
+        requested = () -> MidnightConfig.getScreen(null, EnhancedSoundControl.MOD_ID);
     }
 }

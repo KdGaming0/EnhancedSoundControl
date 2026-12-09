@@ -7,6 +7,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayLog;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayRecorder;
 import com.github.kdgaming0.enhancedsoundcontrol.island.IslandTracker;
 import com.github.kdgaming0.enhancedsoundcontrol.island.VisitedIslands;
+import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundControlCommand;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenu;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPlayback;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettingsStore;
@@ -46,6 +47,7 @@ public class EnhancedSoundControl implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> SOUND_SETTINGS.saveIfDirty());
         SoundMenu.register();
+        SoundControlCommand.register();
 
         ClientLifecycleEvents.CLIENT_STARTED.register(client ->
                 client.getSoundManager().addListener(new PlayRecorder(PLAY_LOG)));

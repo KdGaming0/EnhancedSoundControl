@@ -1,5 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.heard;
 
+import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.Nullable;
@@ -8,15 +9,16 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * The sounds heard this session: the latest {@value #MAX_PLAYS} plays, and a summary per sound. Kept in
- * memory only. Used on the client thread, where sounds start and the menu runs.
+ * The sounds heard this session: the latest {@value #MAX_PLAYS} plays, and a summary for each of the
+ * latest Recent List Size different sounds (older ones are forgotten to save memory). Kept in memory
+ * only. Used on the client thread, where sounds start and the menu runs.
  */
 public final class PlayLog {
 
     public static final int MAX_PLAYS = 512;
 
     private final Deque<SoundPlay> plays = new ArrayDeque<>(MAX_PLAYS);
-    private final Map<Identifier, HeardSound> sounds = new HashMap<>();
+    private final LinkedHashMap<Identifier, HeardSound> sounds = new LinkedHashMap<>();
     private int version;
     private int world;
 
@@ -25,7 +27,15 @@ public final class PlayLog {
             plays.removeLast();
         }
         plays.addFirst(play);
-        sounds.computeIfAbsent(play.id(), HeardSound::new).add(play);
+        HeardSound heard = sounds.get(play.id());
+        if (heard == null) {
+            heard = new HeardSound(play.id());
+        }
+        heard.add(play);
+        sounds.putLast(play.id(), heard);
+        while (sounds.size() > ModConfig.recentListSize) {
+            sounds.pollFirstEntry();
+        }
         version++;
     }
 
@@ -71,9 +81,7 @@ public final class PlayLog {
      * Every sound heard this session, the most recently played first.
      */
     public List<HeardSound> heardSounds() {
-        return sounds.values().stream()
-                .sorted(Comparator.comparingLong((HeardSound sound) -> sound.last().time()).reversed())
-                .toList();
+        return List.copyOf(sounds.sequencedValues().reversed());
     }
 
     public @Nullable HeardSound heard(Identifier id) {

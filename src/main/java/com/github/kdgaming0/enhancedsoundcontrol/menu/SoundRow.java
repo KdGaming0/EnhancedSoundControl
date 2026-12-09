@@ -2,6 +2,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 
 import com.daqem.uilib.gui.component.AbstractComponent;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
+import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.ResetButton;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.Text;
 import net.minecraft.client.Minecraft;
@@ -72,8 +73,8 @@ public class SoundRow extends AbstractComponent {
         this.summary = summary;
         this.heard = heard;
         this.name = entry.name().getString();
-        this.id = entry.id().toString();
-        this.searchText = SoundSearch.normalize(name + '\n' + id);
+        this.id = SoundIds.display(entry.id());
+        this.searchText = SoundSearch.normalize(name + '\n' + entry.id());
         if (reset != null) {
             this.resetButton = new ResetButton(width - PADDING_X - ResetButton.SIZE, (HEIGHT - ResetButton.SIZE) / 2,
                     Component.translatable("enhancedsoundcontrol.menu.list.reset_sound"),

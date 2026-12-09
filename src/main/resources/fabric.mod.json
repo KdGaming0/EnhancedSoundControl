@@ -13,7 +13,7 @@
     "issues": "https://github.com/KdGaming0/EnhancedSoundControl/issues"
   },
   "license": "GPL-3.0-only",
-  "icon": "assets/Enhanced_Volume_Control_Logo.png",
+  "icon": "assets/enhancedsoundcontrol/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
