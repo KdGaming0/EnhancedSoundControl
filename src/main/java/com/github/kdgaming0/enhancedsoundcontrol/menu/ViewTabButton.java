@@ -17,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Supplier;
 
 /**
- * A flat tab for one {@link SoundView}: text only, the selected tab underlined in the accent colour, a
+ * A flat tab for one {@link SoundView}: text only, the selected tab underlined in white, a
  * hovered or focused one with a faint underline. Selection stays vanilla's ({@link TabManager}); only the
  * drawing is replaced. Vanilla tab buttons are selected by their tab bar when they take focus; these stand
  * alone in the list column, so they select on click or Enter.
@@ -67,7 +67,7 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
         int underlineRight = Math.min(textX + textWidth, getRight() - PADDING_X);
         int bottom = getBottom();
         if (selected) {
-            graphics.fill(textX, bottom - SELECTED_UNDERLINE, underlineRight, bottom, Palette.ACCENT);
+            graphics.fill(textX, bottom - SELECTED_UNDERLINE, underlineRight, bottom, Palette.TEXT);
         } else if (hot) {
             graphics.fill(textX, bottom - FOCUS_UNDERLINE, underlineRight, bottom, Palette.TEXT_FAINT);
         }

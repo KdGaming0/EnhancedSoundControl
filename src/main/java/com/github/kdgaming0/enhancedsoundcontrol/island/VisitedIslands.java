@@ -2,6 +2,8 @@ package com.github.kdgaming0.enhancedsoundcontrol.island;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.google.gson.*;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -70,20 +72,37 @@ public final class VisitedIslands {
         return Collections.unmodifiableSet(islands.keySet());
     }
 
+    /**
+     * Records a visit. A blank name (Hypixel sent no map) never replaces a name already known.
+     */
     public void add(String island, String name) {
-        String previous = islands.put(island, name.strip());
+        String stripped = name.strip();
+        String previous = islands.get(island);
+        if (stripped.isEmpty() && previous != null) {
+            return;
+        }
+        islands.put(island, stripped);
         if (previous == null) {
             EnhancedSoundControl.LOGGER.info("First visit to SkyBlock island '{}' ({})", island, name);
         }
-        if (!name.strip().equals(previous)) {
+        if (!stripped.equals(previous)) {
             save();
         }
     }
 
+    /**
+     * The island's name: the one Hypixel gave, else a known name from the lang file
+     * ({@code enhancedsoundcontrol.island.<key>}, e.g. {@code dynamic} → "Private Island"), else the key in
+     * title case. Version 1 files and visits without a map have no name.
+     */
     public String name(String island) {
         String name = islands.get(island);
         if (name != null && !name.isEmpty()) {
             return name;
+        }
+        String key = "enhancedsoundcontrol.island." + island;
+        if (Language.getInstance().has(key)) {
+            return Component.translatable(key).getString();
         }
         return Arrays.stream(island.split("_"))
                 .filter(word -> !word.isEmpty())

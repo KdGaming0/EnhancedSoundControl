@@ -68,6 +68,8 @@ public class SoundDetailPanel extends AbstractComponent {
     private static final int STATUS_DOT = 4;
     private static final int OVERRIDE_ROW = BUTTON_HEIGHT + 2;
     private static final int EMPTY_NOTE_SCALE = 3;
+    private static final int EMPTY_HINT_WIDTH = 220;
+    private static final int MAX_CONTENT_WIDTH = 320;
 
     private static final Component COPY_ID = Component.translatable("enhancedsoundcontrol.menu.detail.copy_id");
     private static final Component COPIED = Component.translatable("enhancedsoundcontrol.menu.detail.copied");
@@ -120,13 +122,13 @@ public class SoundDetailPanel extends AbstractComponent {
         Font font = Minecraft.getInstance().font;
         int buttonsY = PADDING + NAME_SCALE * font.lineHeight + 3 + 2 * LINE + 2;
         Component showLabel = Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world");
-        int room = getWidth() - 2 * PADDING;
+        int room = contentWidth();
         int copyWidth = Math.min(room, buttonWidth(font, COPY_ID));
         int testWidth = Math.min(room, buttonWidth(font, TEST));
         int showWidth = Math.min(room, buttonWidth(font, showLabel));
         int showX = PADDING + copyWidth + GAP + testWidth + GAP;
         int showY = buttonsY;
-        if (showX + showWidth > getWidth() - PADDING) {
+        if (showX + showWidth > contentRight()) {
             showX = PADDING;
             showY = buttonsY + BUTTON_HEIGHT + GAP;
         }
@@ -187,7 +189,7 @@ public class SoundDetailPanel extends AbstractComponent {
                 .selected(option -> option.equals(state.scope()))
                 .onPick(state::setScope)
                 .summary(() -> scopeName(state.scope()))
-                .build(dropdownX, y, getWidth() - PADDING - dropdownX);
+                .build(dropdownX, y, contentRight() - dropdownX);
         addSoundWidget(editingDropdown);
         this.statusY = y + Dropdown.HEIGHT + GAP;
         return statusY + font.lineHeight;
@@ -197,10 +199,10 @@ public class SoundDetailPanel extends AbstractComponent {
      * Adds Remove buttons until there is one per override shown; each acts on the island in its row.
      */
     private void ensureRemoveButtons(int count) {
-        int width = Math.min(REMOVE_BUTTON_WIDTH, getWidth() - 2 * PADDING);
+        int width = Math.min(REMOVE_BUTTON_WIDTH, contentWidth());
         while (removeButtons.size() < count) {
             int row = removeButtons.size();
-            ButtonWidget remove = new ButtonWidget(getWidth() - PADDING - width, overridesY + row * OVERRIDE_ROW,
+            ButtonWidget remove = new ButtonWidget(contentRight() - width, overridesY + row * OVERRIDE_ROW,
                     width, BUTTON_HEIGHT, Component.translatable("enhancedsoundcontrol.menu.detail.remove"),
                     button -> removeOverride(row));
             remove.setTooltip(REMOVE_TOOLTIP);
@@ -231,11 +233,19 @@ public class SoundDetailPanel extends AbstractComponent {
             } else {
                 int islands = overrides(selected).size();
                 int lines = islands == 0 ? 0 : Minecraft.getInstance().font
-                        .split(islandNote(islands), getWidth() - 2 * PADDING).size();
+                        .split(islandNote(islands), contentWidth()).size();
                 content = islandNoteY + lines * LINE + PADDING;
             }
         }
         setHeight(Math.max(viewHeight, content));
+    }
+
+    private int contentWidth() {
+        return Math.min(getWidth() - 2 * PADDING, MAX_CONTENT_WIDTH);
+    }
+
+    private int contentRight() {
+        return PADDING + contentWidth();
     }
 
     public @Nullable Dropdown<SoundScope> editingDropdown() {
@@ -255,14 +265,14 @@ public class SoundDetailPanel extends AbstractComponent {
                 font.width(Component.translatable("enhancedsoundcontrol.menu.detail.frequency"))) + GAP * 2;
         int numberColumn = GAP + font.width(percent(SoundTweak.MAX_VOLUME)); // the widest number shown
         int sliderX = PADDING + labelColumn;
-        int sliderWidth = getWidth() - PADDING - ResetButton.SIZE - GAP - numberColumn - sliderX;
+        int sliderWidth = contentRight() - ResetButton.SIZE - GAP - numberColumn - sliderX;
         PercentSlider slider = new PercentSlider(sliderX, y, sliderWidth, SLIDER_HEIGHT,
                 "enhancedsoundcontrol.menu.detail." + name + ".narration", max, mark,
                 () -> field.applyAsInt(current()), value -> edit(withField.apply(current(), value)));
         addSoundWidget(slider);
         tweakRows.add(new TweakRow(y, Component.translatable("enhancedsoundcontrol.menu.detail." + name), slider,
                 field));
-        addSoundWidget(new ResetButton(getWidth() - PADDING - ResetButton.SIZE, y,
+        addSoundWidget(new ResetButton(contentRight() - ResetButton.SIZE, y,
                 Component.translatable("enhancedsoundcontrol.menu.detail.reset_" + name),
                 () -> field.applyAsInt(current()) != field.applyAsInt(fallback()),
                 () -> Component.translatable("enhancedsoundcontrol.menu.detail.reset_to", field.applyAsInt(fallback())),
@@ -370,11 +380,11 @@ public class SoundDetailPanel extends AbstractComponent {
         Font font = Minecraft.getInstance().font;
         int x = getTotalX() + PADDING;
         int y = getTotalY() + PADDING;
-        int textWidth = getWidth() - 2 * PADDING;
+        int textWidth = contentWidth();
 
         if (selected == null) {
             removeButtons.forEach(button -> button.visible = false);
-            extractEmptyState(graphics, font, textWidth, parentHeight);
+            extractEmptyState(graphics, font, getWidth() - 2 * PADDING, parentHeight);
             return;
         }
 
@@ -458,7 +468,7 @@ public class SoundDetailPanel extends AbstractComponent {
     private void extractTweakRows(GuiGraphicsExtractor graphics, Font font, int x) {
         SoundTweak current = current();
         SoundTweak fallback = fallback();
-        int numberRight = getTotalX() + getWidth() - PADDING - ResetButton.SIZE - GAP;
+        int numberRight = getTotalX() + contentRight() - ResetButton.SIZE - GAP;
         for (TweakRow row : tweakRows) {
             int textY = getTotalY() + row.y() + (SLIDER_HEIGHT - font.lineHeight) / 2 + 1;
             graphics.text(font, row.label(), x, textY, Palette.TEXT_SECONDARY, false);
@@ -474,10 +484,10 @@ public class SoundDetailPanel extends AbstractComponent {
     }
 
     /**
-     * A section's divider across the card and its small grey caps label.
+     * A section's divider across the content and its small grey caps label.
      */
     private void extractSection(GuiGraphicsExtractor graphics, Font font, String name, int dividerY) {
-        graphics.fill(getTotalX() + PADDING, dividerY, getTotalX() + getWidth() - PADDING, dividerY + 1,
+        graphics.fill(getTotalX() + PADDING, dividerY, getTotalX() + contentRight(), dividerY + 1,
                 Palette.DIVIDER);
         String label = Component.translatable("enhancedsoundcontrol.menu.detail.section." + name).getString()
                 .toUpperCase(Locale.ROOT);
@@ -542,10 +552,23 @@ public class SoundDetailPanel extends AbstractComponent {
      * With nothing selected: a large note, what to do, and how many sounds are edited in this mode.
      */
     private void extractEmptyState(GuiGraphicsExtractor graphics, Font font, int textWidth, int viewHeight) {
+        List<FormattedCharSequence> heading = font.split(
+                Component.translatable("enhancedsoundcontrol.menu.detail.none"), textWidth);
         List<FormattedCharSequence> hint = font.split(
-                Component.translatable("enhancedsoundcontrol.menu.detail.empty.hint"), textWidth);
+                Component.translatable("enhancedsoundcontrol.menu.detail.empty.hint"),
+                Math.min(textWidth, EMPTY_HINT_WIDTH));
+        int edited = EnhancedSoundControl.SOUND_SETTINGS.edited(state.mode()).size();
+        Component mode = Component.translatable("enhancedsoundcontrol.mode." + state.mode().id());
+        Component summary = switch (edited) {
+            case 0 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.none", mode);
+            case 1 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.one", mode);
+            default -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited", edited, mode);
+        };
+        List<FormattedCharSequence> summaryLines = font.split(summary, textWidth);
+
         int noteHeight = EMPTY_NOTE_SCALE * font.lineHeight;
-        int blockHeight = noteHeight + GAP * 2 + LINE + GAP + hint.size() * LINE + GAP * 2 + font.lineHeight;
+        int blockHeight = noteHeight + GAP * 2 + heading.size() * LINE + GAP + hint.size() * LINE + GAP * 2
+                + summaryLines.size() * LINE;
         int centerX = getTotalX() + getWidth() / 2;
         int y = getTotalY() + (viewHeight - blockHeight) / 2;
 
@@ -557,23 +580,23 @@ public class SoundDetailPanel extends AbstractComponent {
         graphics.pose().popMatrix();
         y += noteHeight + GAP * 2;
 
-        graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.menu.detail.none"), centerX, y,
-                Palette.TEXT);
-        y += LINE + GAP;
-        for (FormattedCharSequence line : hint) {
-            graphics.centeredText(font, line, centerX, y, Palette.TEXT_MUTED);
+        y = centeredLines(graphics, font, heading, centerX, y, Palette.TEXT);
+        y += GAP;
+        y = centeredLines(graphics, font, hint, centerX, y, Palette.TEXT_MUTED);
+        y += GAP * 2;
+        centeredLines(graphics, font, summaryLines, centerX, y, Palette.TEXT_FAINT);
+    }
+
+    /**
+     * Draws wrapped lines centred on {@code centerX}; returns the y below them.
+     */
+    private static int centeredLines(GuiGraphicsExtractor graphics, Font font, List<FormattedCharSequence> lines,
+                                     int centerX, int y, int color) {
+        for (FormattedCharSequence line : lines) {
+            graphics.centeredText(font, line, centerX, y, color);
             y += LINE;
         }
-        y += GAP * 2;
-
-        int edited = EnhancedSoundControl.SOUND_SETTINGS.edited(state.mode()).size();
-        Component mode = Component.translatable("enhancedsoundcontrol.mode." + state.mode().id());
-        Component summary = switch (edited) {
-            case 0 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.none", mode);
-            case 1 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.one", mode);
-            default -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited", edited, mode);
-        };
-        graphics.centeredText(font, summary, centerX, y, Palette.TEXT_FAINT);
+        return y;
     }
 
     private static String heardLine(Identifier sound) {

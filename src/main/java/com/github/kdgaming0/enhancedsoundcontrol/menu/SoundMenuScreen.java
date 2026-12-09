@@ -7,6 +7,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPreview;
+import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundScope;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettings;
@@ -15,7 +16,6 @@ import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -25,6 +25,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,8 +46,7 @@ public class SoundMenuScreen extends AbstractScreen {
     private static final int GAP = 4;
     private static final int TITLE_Y = 12;
     private static final int HEADER_Y = 3;
-    private static final int MODE_BUTTON_WIDTH = 90;
-    private static final int SETTINGS_BUTTON_WIDTH = 60;
+    private static final int HEADER_BUTTON_PADDING = 8;
     private static final int CARD_TOP = HEADER_Y + 20 + GAP;
     private static final int CARD_PADDING = 8;
     private static final int TABS_TOP = CARD_TOP + CARD_PADDING;
@@ -67,8 +67,7 @@ public class SoundMenuScreen extends AbstractScreen {
     private SoundDetailPanel detail;
     private ThinScrollContainer detailScroll;
     private @Nullable Identifier detailShownFor;
-    private int titleX;
-    private boolean showsTitle;
+    private int headerButtonsLeft;
     private boolean builtOnSkyBlock;
     private final List<Dropdown<?>> dropdowns = new ArrayList<>();
     private List<SoundRow> allRows = List.of();
@@ -79,7 +78,7 @@ public class SoundMenuScreen extends AbstractScreen {
 
     private SoundSettings summarySettings;
     private SoundMode summaryMode;
-    private boolean summaryOnSkyBlock;
+    private @Nullable SoundScope summaryIsland;
     private final Map<Identifier, List<SoundSummary.Badge>> summaries = new HashMap<>();
 
     public SoundMenuScreen() {
@@ -189,34 +188,23 @@ public class SoundMenuScreen extends AbstractScreen {
 
     private void addHeaderButtons() {
         int closeX = this.width - MARGIN - CloseButton.SIZE;
-        int settingsX = closeX - GAP - SETTINGS_BUTTON_WIDTH;
-        int buttonsLeft = settingsX - GAP - MODE_BUTTON_WIDTH;
-        int titleWidth = this.font.width(this.title);
-        this.titleX = (this.width - titleWidth) / 2;
-        if (titleX + titleWidth + GAP > buttonsLeft) {
-            titleX = MARGIN;
-        }
-        this.showsTitle = titleX + titleWidth + GAP <= buttonsLeft;
-        addWidget(new ButtonWidget(settingsX, HEADER_Y, SETTINGS_BUTTON_WIDTH, BUTTON_HEIGHT,
-                Component.translatable("enhancedsoundcontrol.menu.settings"),
+        Component settingsLabel = Component.translatable("enhancedsoundcontrol.menu.settings");
+        int settingsWidth = this.font.width(settingsLabel) + 2 * HEADER_BUTTON_PADDING;
+        int settingsX = closeX - GAP - settingsWidth;
+        int segmentWidth = ModeSegment.segmentWidth();
+        int silentX = settingsX - GAP - segmentWidth;
+        int normalX = silentX - segmentWidth;
+        this.headerButtonsLeft = normalX;
+        addWidget(new ButtonWidget(settingsX, HEADER_Y, settingsWidth, BUTTON_HEIGHT, settingsLabel,
                 button -> Minecraft.getInstance().gui.setScreen(
                         MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID))));
 
-        ButtonWidget modeButton = new ButtonWidget(settingsX - GAP - MODE_BUTTON_WIDTH, HEADER_Y, MODE_BUTTON_WIDTH,
-                BUTTON_HEIGHT, modeLabel(), button -> {
-            ModConfig.setActiveMode(state.mode() == SoundMode.NORMAL ? SoundMode.SILENT : SoundMode.NORMAL);
-            button.setMessage(modeLabel());
-        });
-        modeButton.setTooltip(Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.mode.tooltip")));
-        addWidget(modeButton);
+        addWidget(new ModeSegment(normalX, HEADER_Y, segmentWidth, BUTTON_HEIGHT, SoundMode.NORMAL));
+        addWidget(new ModeSegment(silentX, HEADER_Y, segmentWidth, BUTTON_HEIGHT, SoundMode.SILENT));
 
         addWidget(new CloseButton(closeX, HEADER_Y + (BUTTON_HEIGHT - CloseButton.SIZE) / 2,
                 Component.translatable("enhancedsoundcontrol.menu.close"),
                 Component.translatable("enhancedsoundcontrol.menu.close.tooltip"), this::onClose));
-    }
-
-    private Component modeLabel() {
-        return Component.translatable("enhancedsoundcontrol.menu.mode", modeName(state.mode()));
     }
 
     /**
@@ -320,19 +308,19 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     /**
-     * A row's badges, cached until the settings, the mode or being on SkyBlock (island badge) change.
+     * A row's badges, cached until the settings, the mode or the current island change.
      */
     private List<SoundSummary.Badge> summaryOf(Identifier id) {
         SoundSettings settings = SOUND_SETTINGS.snapshot();
-        boolean onSkyBlock = EnhancedSoundControl.ISLANDS.onSkyBlock();
-        if (settings != summarySettings || state.mode() != summaryMode || onSkyBlock != summaryOnSkyBlock) {
+        SoundScope island = EnhancedSoundControl.ISLANDS.currentIsland();
+        if (settings != summarySettings || state.mode() != summaryMode || !Objects.equals(island, summaryIsland)) {
             summarySettings = settings;
             summaryMode = state.mode();
-            summaryOnSkyBlock = onSkyBlock;
+            summaryIsland = island;
             summaries.clear();
         }
         return summaries.computeIfAbsent(id,
-                sound -> SoundSummary.of(settings.entry(summaryMode, sound), summaryMode, summaryOnSkyBlock));
+                sound -> SoundSummary.of(settings.entry(summaryMode, sound), summaryMode, summaryIsland));
     }
 
     /**
@@ -356,8 +344,34 @@ public class SoundMenuScreen extends AbstractScreen {
         SoundMode mode = state.mode();
         return SOUND_SETTINGS.edited(mode).keySet().stream()
                 .map(catalog::entryFor)
-                .map(entry -> newRow(entry, () -> SOUND_SETTINGS.resetSound(mode, entry.id())))
+                .map(entry -> newRow(entry, () -> resetSound(mode, entry)))
                 .toList();
+    }
+
+    /**
+     * A row's reset: at once when the sound has only an Everywhere value (cheap to set again), but on
+     * vanilla's confirm screen when it would also remove island overrides.
+     */
+    private void resetSound(SoundMode mode, CatalogEntry sound) {
+        SoundEntry entry = SOUND_SETTINGS.edited(mode).get(sound.id());
+        int islands = entry == null ? 0 : entry.islands().size();
+        if (islands == 0) {
+            SOUND_SETTINGS.resetSound(mode, sound.id());
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                SOUND_SETTINGS.resetSound(mode, sound.id());
+            }
+            minecraft.gui.setScreen(this);
+        },
+                Component.translatable("enhancedsoundcontrol.menu.reset_sound.title", sound.name()),
+                Component.translatable(islands == 1
+                        ? "enhancedsoundcontrol.menu.reset_sound.message.one"
+                        : "enhancedsoundcontrol.menu.reset_sound.message", islands),
+                Component.translatable("enhancedsoundcontrol.menu.reset_sound.confirm"),
+                CommonComponents.GUI_CANCEL));
     }
 
     private static Component categoryName(SoundSource category) {
@@ -425,6 +439,39 @@ public class SoundMenuScreen extends AbstractScreen {
         list.setScrollAmount(filterChanged && !firstBuild ? 0 : list.scrollAmount());
     }
 
+    /**
+     * The title, and in Silent mode a red note after it, since that mode mutes most of the game. Laid out
+     * each frame as the mode can change: centred, else from the left; when both don't fit the note wins over
+     * the title, and nothing ever runs under the header buttons.
+     */
+    private void extractTitle(GuiGraphicsExtractor graphics) {
+        Component note = state.mode() == SoundMode.SILENT
+                ? Component.translatable("enhancedsoundcontrol.menu.silent_note") : null;
+        int titleWidth = this.font.width(this.title);
+        int noteWidth = note == null ? 0 : this.font.width(note);
+        int room = headerButtonsLeft - GAP - MARGIN;
+        boolean showTitle = true;
+        int width = titleWidth + (note == null ? 0 : 2 * GAP + noteWidth);
+        if (width > room && note != null) {
+            showTitle = false;
+            width = noteWidth;
+        }
+        if (width > room) {
+            return;
+        }
+        int x = (this.width - width) / 2;
+        if (x + width + GAP > headerButtonsLeft) {
+            x = MARGIN;
+        }
+        if (showTitle) {
+            graphics.text(this.font, this.title, x, TITLE_Y, Palette.TEXT, true);
+            x += titleWidth + 2 * GAP;
+        }
+        if (note != null) {
+            graphics.text(this.font, note, x, TITLE_Y, Palette.DANGER, true);
+        }
+    }
+
     private Component emptyListMessage() {
         if (state.view() == SoundView.RECENT && PLAY_LOG.heardSounds().isEmpty()) {
             return Component.translatable("enhancedsoundcontrol.menu.list.none_heard");
@@ -466,12 +513,13 @@ public class SoundMenuScreen extends AbstractScreen {
         int shownMouseY = overPopup ? NO_MOUSE : mouseY;
         super.extractRenderState(graphics, shownMouseX, shownMouseY, partialTick);
 
-        if (showsTitle) {
-            graphics.text(this.font, this.title, titleX, TITLE_Y, Palette.TEXT, true);
-        }
+        extractTitle(graphics);
         if (list.isEmpty()) {
-            graphics.centeredText(this.font, emptyListMessage(),
-                    list.getX() + list.getWidth() / 2, list.getY() + MARGIN, Palette.TEXT_FAINT);
+            int y = list.getY() + MARGIN;
+            for (FormattedCharSequence line : this.font.split(emptyListMessage(), list.getWidth() - 2 * MARGIN)) {
+                graphics.centeredText(this.font, line, list.getX() + list.getWidth() / 2, y, Palette.TEXT_FAINT);
+                y += this.font.lineHeight + 2;
+            }
         }
 
         graphics.nextStratum();

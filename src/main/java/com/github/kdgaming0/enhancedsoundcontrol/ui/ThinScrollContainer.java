@@ -3,13 +3,16 @@ package com.github.kdgaming0.enhancedsoundcontrol.ui;
 import com.daqem.uilib.gui.widget.ScrollContainerWidget;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A UILib scroll container whose scrollbar is a thin grey thumb with no track; the strip it can be grabbed
  * by stays the full {@link #SCROLLBAR_WIDTH}. Clicks outside its bounds are ignored, so a widget scrolled
- * out of view can't be clicked where it would be.
+ * out of view can't be clicked where it would be. Focusing the child that already has focus does nothing
+ * (see {@link #setFocused(GuiEventListener)}).
  */
 public class ThinScrollContainer extends ScrollContainerWidget {
 
@@ -51,5 +54,17 @@ public class ThinScrollContainer extends ScrollContainerWidget {
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
         return isMouseOver(event.x(), event.y()) && super.mouseClicked(event, doubleClick);
+    }
+
+    /**
+     * Vanilla's container unfocuses and refocuses a child that is focused again, unlike a screen. Every
+     * click on a child focuses it, so a {@link Dropdown} (which closes when it loses focus) would open and
+     * close again on the same click once it had focus.
+     */
+    @Override
+    public void setFocused(@Nullable GuiEventListener focused) {
+        if (focused != getFocused()) {
+            super.setFocused(focused);
+        }
     }
 }

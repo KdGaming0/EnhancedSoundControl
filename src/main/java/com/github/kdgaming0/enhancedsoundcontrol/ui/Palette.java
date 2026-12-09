@@ -3,7 +3,8 @@ package com.github.kdgaming0.enhancedsoundcontrol.ui;
 public final class Palette {
 
     /**
-     * Amber. Edited values, the selected row, chosen dropdown options, finder markers.
+     * Amber. Edited values (changed labels, slider fill, the Edited count), chosen dropdown options, finder
+     * markers. Not for selection: the selected row and tab use white/light grey, so amber keeps meaning "changed".
      */
     public static final int ACCENT = 0xFFFFB020;
     /**
@@ -20,18 +21,20 @@ public final class Palette {
      */
     public static final int TEXT_SECONDARY = 0xFFE0E0E0;
     /**
-     * Heard lines, status lines, disabled icons (vanilla's disabled button label colour) and quiet borders.
+     * Heard lines, status lines, disabled icons and quiet borders. A step lighter than vanilla's disabled
+     * label grey, to stay apart from {@link #TEXT_FAINT}.
      */
-    public static final int TEXT_MUTED = 0xFFA0A0A0;
+    public static final int TEXT_MUTED = 0xFFB8B8B8;
     /**
-     * Sound ids and hints.
+     * Sound ids and hints (vanilla's disabled button label grey).
      */
-    public static final int TEXT_FAINT = 0xFF808080;
+    public static final int TEXT_FAINT = 0xFFA0A0A0;
 
     /**
-     * A card's fill: the two columns of the sound menu.
+     * A card's fill: the two columns of the sound menu. Dark enough that {@link #TEXT_FAINT} stays readable
+     * (about 4:1) over sky or snow behind the menu.
      */
-    public static final int CARD = 0xA0000000;
+    public static final int CARD = 0xC0000000;
     /**
      * A card's 1px border.
      */

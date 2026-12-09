@@ -167,11 +167,13 @@ public class SoundRow extends AbstractComponent {
         int bottom = y + getHeight();
         boolean hovered = isHovered(mouseX, mouseY, parentHeight);
 
-        if (hovered) {
+        boolean isSelected = selected.getAsBoolean();
+        if (hovered || isSelected) {
             graphics.fill(x, y, right, bottom, Palette.HOVER);
         }
-        if (selected.getAsBoolean()) {
-            graphics.outline(x, y, getWidth(), getHeight(), Palette.ACCENT);
+        if (isSelected) {
+            // Light grey, not amber: amber is kept for edited values.
+            graphics.outline(x, y, getWidth(), getHeight(), Palette.TEXT_SECONDARY);
         } else {
             graphics.fill(x, bottom - 1, right, bottom, Palette.ROW_LINE);
         }
@@ -186,7 +188,7 @@ public class SoundRow extends AbstractComponent {
 
         if (heardSound != null && PlayDescription.isJustNow(heardSound, now)) {
             int dotY = y + LINE_1_Y + (font.lineHeight - DOT_SIZE) / 2 - 1;
-            graphics.fill(x + DOT_X, dotY, x + DOT_X + DOT_SIZE, dotY + DOT_SIZE, Palette.ACCENT);
+            graphics.fill(x + DOT_X, dotY, x + DOT_X + DOT_SIZE, dotY + DOT_SIZE, Palette.TEXT_MUTED);
         }
 
         int left = x + GUTTER;
