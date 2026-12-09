@@ -121,6 +121,15 @@ public final class SoundPlayback {
         return roll.value < tweak.frequency();
     }
 
+    public static boolean isSilent(SoundInstance instance) {
+        if (SoundPreview.isPreview(instance)) {
+            return false;
+        }
+        SoundTweak tweak = tweakFor(instance);
+        return tweak != null
+                && (tweak.volume() <= 0 || !passesFrequency(instance, instance.getVolume(), tweak));
+    }
+
     /**
      * One sound instance's roll, and whether the sound was silent on its own when last seen.
      */

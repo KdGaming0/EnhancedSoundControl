@@ -39,6 +39,9 @@ public class ModConfig extends MidnightConfig {
     @Entry
     public static boolean reRollLoopingSounds = true;
 
+    @Entry
+    public static boolean hideMutedSubtitles = false;
+
     @Comment
     public static Comment spacerSoundMenu;
 
