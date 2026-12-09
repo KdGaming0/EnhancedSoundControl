@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,6 +27,7 @@ import java.util.function.Supplier;
 public final class SoundMenu {
 
     private static @Nullable Supplier<Screen> requested;
+    private static @Nullable KeyMapping openKey;
 
     private SoundMenu() {
     }
@@ -33,7 +35,7 @@ public final class SoundMenu {
     public static void register() {
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "main"));
-        KeyMapping openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + EnhancedSoundControl.MOD_ID + ".open_menu",
                 InputConstants.Type.KEYBOARD, InputConstants.KEY_S, category));
 
@@ -54,6 +56,13 @@ public final class SoundMenu {
             requested = null;
             client.gui.setScreen(screen);
         }
+    }
+
+    /**
+     * True when {@code event} is the menu key pressed with its modifier, as it would open the menu.
+     */
+    public static boolean isMenuKey(KeyEvent event) {
+        return openKey != null && openKey.matches(event) && ModConfig.modifierKey.isHeld();
     }
 
     public static void requestOpen() {

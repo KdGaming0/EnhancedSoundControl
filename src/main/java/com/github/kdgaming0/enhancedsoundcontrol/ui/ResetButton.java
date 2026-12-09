@@ -14,21 +14,11 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/**
- * The 16×16 reset button beside a slider: a vanilla button with a reset icon on it. It enables itself
- * when {@code canReset} says there is something to reset, and its tooltip ("Reset to 100%") follows
- * {@code tooltip}.
- */
 public class ResetButton extends ButtonWidget {
 
     public static final int SIZE = 16;
 
     private static final Identifier ICON = Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "icon/reset");
-    private static final int ICON_COLOR = 0xFFFFFFFF;
-    /**
-     * Vanilla's colour for the label of a disabled button.
-     */
-    private static final int ICON_COLOR_INACTIVE = 0xFFA0A0A0;
     private static final float SHADOW_BRIGHTNESS = 0.25F;
 
     private final BooleanSupplier canReset;
@@ -51,8 +41,7 @@ public class ResetButton extends ButtonWidget {
             setTooltip(Tooltip.create(text));
         }
 
-        extractDefaultSprite(graphics);
-        int color = active ? ICON_COLOR : ICON_COLOR_INACTIVE;
+        int color = !active ? Palette.TEXT_FAINT : isHoveredOrFocused() ? Palette.TEXT : Palette.TEXT_MUTED;
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ICON, getX() + 1, getY() + 1, SIZE, SIZE,
                 ARGB.scaleRGB(color, SHADOW_BRIGHTNESS));
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ICON, getX(), getY(), SIZE, SIZE, color);

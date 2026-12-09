@@ -25,6 +25,7 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
@@ -34,39 +35,46 @@ import java.util.function.BiFunction;
 import java.util.function.ToIntFunction;
 
 /**
- * The right-hand panel: the selected sound's name, id, Copy id / Test / Show in world, and its Volume and
- * Frequency sliders. Shows a hint while nothing is selected.
+ * The right-hand card. A header with the selected sound's name (large), category pill and id, heard line and
+ * Copy id / Test / Show in world, then sections under small caps labels:
+ * <ul>
+ *   <li>Scope (SkyBlock only): the "Editing:" selector (Everywhere or an island) and a status line.</li>
+ *   <li>Playback: the Volume and Frequency sliders.</li>
+ *   <li>Island overrides (SkyBlock only): one row per island with its own values, each with Remove.</li>
+ * </ul>
+ * With nothing selected it shows a short guide instead.
  *
- * <p>On SkyBlock it adds where the sliders apply: an "Editing:" selector (Everywhere or an island) with a
- * status line under it, and below the sliders a Remove override button and the "Overrides on:" line.
- * The layout is fixed when the panel is built; the screen rebuilds it when the player joins or leaves
- * SkyBlock.
+ * <p>The layout is fixed when the panel is built; the screen rebuilds it when the player joins or leaves
+ * SkyBlock. The panel sits in a scroll container: {@link #fitHeight} makes it as tall as its content (at
+ * least the card), so on a short screen everything below the card's edge scrolls into view. Widgets
+ * scrolled out of the card are hidden so they can't be hovered or clicked where they would be. There is
+ * one override row per island with its own values; a Remove button is added when there are more islands
+ * than buttons, never taken away, and the rows are filled every frame, so an override appearing while a
+ * slider is dragged doesn't rebuild anything under the mouse.
  */
 public class SoundDetailPanel extends AbstractComponent {
 
     private static final int PADDING = 8;
     private static final int LINE = 11;
+    private static final int NAME_SCALE = 2;
     private static final int BUTTON_HEIGHT = 16;
-    private static final int COPY_BUTTON_WIDTH = 60;
-    private static final int TEST_BUTTON_WIDTH = 50;
-    private static final int SHOW_BUTTON_WIDTH = 80;
-    private static final int REMOVE_BUTTON_WIDTH = 100;
+    private static final int BUTTON_TEXT_INSET = 8;
+    private static final int REMOVE_BUTTON_WIDTH = 56;
     private static final int SLIDER_HEIGHT = 16;
+    private static final int VOLUME_MARK = 100;
     private static final int GAP = 4;
-
-    private static final int NAME_COLOR = 0xFFFFFFFF;
-    private static final int ID_COLOR = 0xFF808080;
-    private static final int HINT_COLOR = 0xFF808080;
-    private static final int HEARD_COLOR = 0xFFA0A0A0;
-    private static final int LABEL_COLOR = 0xFFE0E0E0;
-    private static final int STATUS_COLOR = 0xFFA0A0A0;
-    private static final int OWN_VALUES_COLOR = 0xFFFFB020;
-    private static final int HEADER_LINES = 3;
+    private static final int SECTION_GAP = 8;
+    private static final int SECTION_LABEL_GAP = 4;
+    private static final int STATUS_DOT = 4;
+    private static final int OVERRIDE_ROW = BUTTON_HEIGHT + 2;
+    private static final int EMPTY_NOTE_SCALE = 3;
 
     private static final Component COPY_ID = Component.translatable("enhancedsoundcontrol.menu.detail.copy_id");
     private static final Component COPIED = Component.translatable("enhancedsoundcontrol.menu.detail.copied");
     private static final Component TEST = Component.translatable("enhancedsoundcontrol.menu.detail.test");
     private static final Component PLAYING = Component.translatable("enhancedsoundcontrol.menu.detail.playing");
+    private static final Tooltip REMOVE_TOOLTIP =
+            Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.remove.tooltip"));
     private static final Tooltip SHOW_TOOLTIP =
             Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world.tooltip"));
     private static final Tooltip SHOW_NOT_HEARD_TOOLTIP =
@@ -78,15 +86,30 @@ public class SoundDetailPanel extends AbstractComponent {
     private final SoundCatalog catalog;
     private final boolean skyBlock;
     private @Nullable Dropdown<SoundScope> editingDropdown;
-    private @Nullable ButtonWidget removeOverrideButton;
     private int editingY;
     private int statusY;
+    private int scopeDividerY = -1;
+    private final int playbackDividerY;
+    private int overridesDividerY = -1;
     private int overridesY;
+    /**
+     * Off SkyBlock: where the note about the sound's island values goes, under the sliders.
+     */
+    private int islandNoteY = -1;
+    private final List<ButtonWidget> removeButtons = new ArrayList<>();
+    private List<String> shownOverrides = List.of();
     private List<SoundScope> scopeOptions = List.of(SoundScope.EVERYWHERE);
     private final FlashTooltipButton copyButton;
     private final ButtonWidget showButton;
     private Tooltip showTooltip;
     private final List<AbstractWidget> soundWidgets = new ArrayList<>();
+    private final List<TweakRow> tweakRows = new ArrayList<>(2);
+
+    /**
+     * A slider row's parts the panel draws itself: its label on the left and its number on the right.
+     */
+    private record TweakRow(int y, Component label, PercentSlider slider, ToIntFunction<SoundTweak> field) {
+    }
 
     public SoundDetailPanel(int x, int y, int width, int height, SoundMenuState state, SoundCatalog catalog,
                             boolean skyBlock) {
@@ -94,15 +117,31 @@ public class SoundDetailPanel extends AbstractComponent {
         this.state = state;
         this.catalog = catalog;
         this.skyBlock = skyBlock;
-        int sliderY = PADDING + HEADER_LINES * LINE + 2 + BUTTON_HEIGHT + PADDING;
-        if (skyBlock) {
-            sliderY = addEditingRow(sliderY);
+        Font font = Minecraft.getInstance().font;
+        int buttonsY = PADDING + NAME_SCALE * font.lineHeight + 3 + 2 * LINE + 2;
+        Component showLabel = Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world");
+        int room = getWidth() - 2 * PADDING;
+        int copyWidth = Math.min(room, buttonWidth(font, COPY_ID));
+        int testWidth = Math.min(room, buttonWidth(font, TEST));
+        int showWidth = Math.min(room, buttonWidth(font, showLabel));
+        int showX = PADDING + copyWidth + GAP + testWidth + GAP;
+        int showY = buttonsY;
+        if (showX + showWidth > getWidth() - PADDING) {
+            showX = PADDING;
+            showY = buttonsY + BUTTON_HEIGHT + GAP;
         }
-        this.copyButton = new FlashTooltipButton(PADDING, PADDING + HEADER_LINES * LINE + 2, COPY_BUTTON_WIDTH,
+        int sectionTop = showY + BUTTON_HEIGHT;
+        if (skyBlock) {
+            this.scopeDividerY = sectionTop + SECTION_GAP;
+            sectionTop = addEditingRow(sectionContent(scopeDividerY));
+        }
+        this.playbackDividerY = sectionTop + SECTION_GAP;
+        int sliderY = sectionContent(playbackDividerY);
+        this.copyButton = new FlashTooltipButton(PADDING, buttonsY, copyWidth,
                 BUTTON_HEIGHT, COPY_ID, null, button -> copySelectedId());
         addSoundWidget(copyButton);
-        FlashTooltipButton testButton = new FlashTooltipButton(PADDING + COPY_BUTTON_WIDTH + GAP, copyButton.getY(),
-                TEST_BUTTON_WIDTH, BUTTON_HEIGHT, TEST,
+        FlashTooltipButton testButton = new FlashTooltipButton(PADDING + copyWidth + GAP, copyButton.getY(),
+                testWidth, BUTTON_HEIGHT, TEST,
                 Component.translatable("enhancedsoundcontrol.menu.detail.test.tooltip"),
                 button -> playTest((FlashTooltipButton) button)) {
             /** Silent: a click would play over the sound being tested. */
@@ -111,20 +150,32 @@ public class SoundDetailPanel extends AbstractComponent {
             }
         };
         addSoundWidget(testButton);
-        int showX = testButton.getX() + TEST_BUTTON_WIDTH + GAP;
-        this.showButton = new ButtonWidget(showX, copyButton.getY(),
-                Math.min(SHOW_BUTTON_WIDTH, getWidth() - PADDING - showX), BUTTON_HEIGHT,
-                Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world"), button -> showInWorld());
+        this.showButton = new ButtonWidget(showX, showY, showWidth, BUTTON_HEIGHT, showLabel,
+                button -> showInWorld());
         addSoundWidget(showButton);
 
-        addTweakRow(sliderY, "volume", SoundTweak.MAX_VOLUME, SoundTweak::volume, SoundTweak::withVolume,
+        addTweakRow(sliderY, "volume", SoundTweak.MAX_VOLUME, VOLUME_MARK, SoundTweak::volume, SoundTweak::withVolume,
                 () -> EnhancedSoundControl.SOUND_SETTINGS.resetVolume(state.mode(), state.selected(), scope()));
-        addTweakRow(sliderY + SLIDER_HEIGHT + GAP, "frequency", SoundTweak.MAX_FREQUENCY,
+        addTweakRow(sliderY + SLIDER_HEIGHT + GAP, "frequency", SoundTweak.MAX_FREQUENCY, -1,
                 SoundTweak::frequency, SoundTweak::withFrequency,
                 () -> EnhancedSoundControl.SOUND_SETTINGS.resetFrequency(state.mode(), state.selected(), scope()));
         if (skyBlock) {
-            addOverrideRow(sliderY + 2 * SLIDER_HEIGHT + GAP + PADDING);
+            this.overridesDividerY = sliderY + 2 * SLIDER_HEIGHT + GAP + SECTION_GAP;
+            this.overridesY = sectionContent(overridesDividerY);
+        } else {
+            this.islandNoteY = sliderY + 2 * SLIDER_HEIGHT + GAP + SECTION_GAP;
         }
+    }
+
+    private static int buttonWidth(Font font, Component label) {
+        return font.width(label) + 2 * BUTTON_TEXT_INSET;
+    }
+
+    /**
+     * Where a section's content starts, below its divider and label.
+     */
+    private static int sectionContent(int dividerY) {
+        return dividerY + 1 + SECTION_LABEL_GAP + Minecraft.getInstance().font.lineHeight + SECTION_LABEL_GAP;
     }
 
     private int addEditingRow(int y) {
@@ -139,16 +190,52 @@ public class SoundDetailPanel extends AbstractComponent {
                 .build(dropdownX, y, getWidth() - PADDING - dropdownX);
         addSoundWidget(editingDropdown);
         this.statusY = y + Dropdown.HEIGHT + GAP;
-        return statusY + LINE + GAP;
+        return statusY + font.lineHeight;
     }
 
-    private void addOverrideRow(int y) {
-        this.removeOverrideButton = new ButtonWidget(PADDING, y,
-                Math.min(REMOVE_BUTTON_WIDTH, getWidth() - 2 * PADDING), BUTTON_HEIGHT,
-                Component.translatable("enhancedsoundcontrol.menu.detail.remove_override"),
-                button -> EnhancedSoundControl.SOUND_SETTINGS.reset(state.mode(), state.selected(), state.scope()));
-        addSoundWidget(removeOverrideButton);
-        this.overridesY = y + BUTTON_HEIGHT + GAP;
+    /**
+     * Adds Remove buttons until there is one per override shown; each acts on the island in its row.
+     */
+    private void ensureRemoveButtons(int count) {
+        int width = Math.min(REMOVE_BUTTON_WIDTH, getWidth() - 2 * PADDING);
+        while (removeButtons.size() < count) {
+            int row = removeButtons.size();
+            ButtonWidget remove = new ButtonWidget(getWidth() - PADDING - width, overridesY + row * OVERRIDE_ROW,
+                    width, BUTTON_HEIGHT, Component.translatable("enhancedsoundcontrol.menu.detail.remove"),
+                    button -> removeOverride(row));
+            remove.setTooltip(REMOVE_TOOLTIP);
+            removeButtons.add(remove);
+            addWidget(remove);
+            remove.uilib$updateParentPosition(getTotalX(), getTotalY());
+        }
+    }
+
+    private void removeOverride(int row) {
+        Identifier selected = state.selected();
+        if (selected != null && row < shownOverrides.size()) {
+            EnhancedSoundControl.SOUND_SETTINGS.reset(state.mode(), selected,
+                    SoundScope.ofIsland(shownOverrides.get(row)));
+        }
+    }
+
+    /**
+     * Makes the panel as tall as its content, and at least {@code viewHeight} (the card), so the scroll
+     * container around it can scroll what doesn't fit. Called every frame before drawing.
+     */
+    public void fitHeight(int viewHeight) {
+        Identifier selected = state.selected();
+        int content = 0;
+        if (selected != null) {
+            if (skyBlock) {
+                content = overridesY + Math.max(1, overrides(selected).size()) * OVERRIDE_ROW - 2 + PADDING;
+            } else {
+                int islands = overrides(selected).size();
+                int lines = islands == 0 ? 0 : Minecraft.getInstance().font
+                        .split(islandNote(islands), getWidth() - 2 * PADDING).size();
+                content = islandNoteY + lines * LINE + PADDING;
+            }
+        }
+        setHeight(Math.max(viewHeight, content));
     }
 
     public @Nullable Dropdown<SoundScope> editingDropdown() {
@@ -161,13 +248,21 @@ public class SoundDetailPanel extends AbstractComponent {
      *
      * @param name lang key suffix: {@code detail.<name>} labels the slider, {@code detail.reset_<name>} the button
      */
-    private void addTweakRow(int y, String name, int max, ToIntFunction<SoundTweak> field,
+    private void addTweakRow(int y, String name, int max, int mark, ToIntFunction<SoundTweak> field,
                              BiFunction<SoundTweak, Integer, SoundTweak> withField, Runnable reset) {
-        int sliderWidth = getWidth() - 2 * PADDING - GAP - ResetButton.SIZE;
-        addSoundWidget(new PercentSlider(PADDING, y, sliderWidth, SLIDER_HEIGHT,
-                "enhancedsoundcontrol.menu.detail." + name, max,
-                () -> field.applyAsInt(current()), value -> edit(withField.apply(current(), value))));
-        addSoundWidget(new ResetButton(PADDING + sliderWidth + GAP, y,
+        Font font = Minecraft.getInstance().font;
+        int labelColumn = Math.max(font.width(Component.translatable("enhancedsoundcontrol.menu.detail.volume")),
+                font.width(Component.translatable("enhancedsoundcontrol.menu.detail.frequency"))) + GAP * 2;
+        int numberColumn = GAP + font.width(percent(SoundTweak.MAX_VOLUME)); // the widest number shown
+        int sliderX = PADDING + labelColumn;
+        int sliderWidth = getWidth() - PADDING - ResetButton.SIZE - GAP - numberColumn - sliderX;
+        PercentSlider slider = new PercentSlider(sliderX, y, sliderWidth, SLIDER_HEIGHT,
+                "enhancedsoundcontrol.menu.detail." + name + ".narration", max, mark,
+                () -> field.applyAsInt(current()), value -> edit(withField.apply(current(), value)));
+        addSoundWidget(slider);
+        tweakRows.add(new TweakRow(y, Component.translatable("enhancedsoundcontrol.menu.detail." + name), slider,
+                field));
+        addSoundWidget(new ResetButton(getWidth() - PADDING - ResetButton.SIZE, y,
                 Component.translatable("enhancedsoundcontrol.menu.detail.reset_" + name),
                 () -> field.applyAsInt(current()) != field.applyAsInt(fallback()),
                 () -> Component.translatable("enhancedsoundcontrol.menu.detail.reset_to", field.applyAsInt(fallback())),
@@ -266,8 +361,10 @@ public class SoundDetailPanel extends AbstractComponent {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick,
                                    int parentWidth, int parentHeight) {
         Identifier selected = state.selected();
+        int viewTop = getParentY();
+        int viewBottom = viewTop + parentHeight;
         for (AbstractWidget widget : soundWidgets) {
-            widget.visible = selected != null;
+            widget.visible = selected != null && inView(widget, viewTop, viewBottom);
         }
 
         Font font = Minecraft.getInstance().font;
@@ -276,8 +373,8 @@ public class SoundDetailPanel extends AbstractComponent {
         int textWidth = getWidth() - 2 * PADDING;
 
         if (selected == null) {
-            graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.menu.detail.none"),
-                    getTotalX() + getWidth() / 2, getTotalY() + getHeight() / 2 - font.lineHeight / 2, HINT_COLOR);
+            removeButtons.forEach(button -> button.visible = false);
+            extractEmptyState(graphics, font, textWidth, parentHeight);
             return;
         }
 
@@ -290,28 +387,112 @@ public class SoundDetailPanel extends AbstractComponent {
             showButton.setTooltip(tooltip);
         }
 
-        CatalogEntry entry = catalog.get(selected);
-        String name = entry != null ? entry.name().getString() : SoundIds.display(selected);
-        graphics.text(font, Text.ellipsize(font, name, textWidth), x, y, NAME_COLOR, false);
-        graphics.text(font, Text.ellipsize(font, SoundIds.display(selected), textWidth), x, y + LINE, ID_COLOR, false);
-        graphics.text(font, Text.ellipsize(font, heardLine(selected), textWidth), x, y + 2 * LINE, HEARD_COLOR, false);
+        CatalogEntry entry = catalog.entryFor(selected);
+        String name = entry.name().getString();
+        int nameHeight = NAME_SCALE * font.lineHeight;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(NAME_SCALE, NAME_SCALE);
+        graphics.text(font, Text.ellipsize(font, name, textWidth / NAME_SCALE), 0, 0, Palette.TEXT, false);
+        graphics.pose().popMatrix();
+        int idY = y + nameHeight + 3;
+        String category = SoundRow.categoryLabel(entry.categories());
+        int idX = x;
+        if (!category.isEmpty()) {
+            idX += Pill.draw(graphics, font, category, x, idY, false) + GAP;
+        }
+        String id = SoundIds.display(selected);
+        if (!id.equals(name)) {
+            graphics.text(font, Text.ellipsize(font, id, x + textWidth - idX), idX, idY, Palette.TEXT_FAINT, false);
+        }
+        graphics.text(font, Text.ellipsize(font, heardLine(selected), textWidth), x, idY + LINE, Palette.TEXT_MUTED, false);
 
+        int top = getTotalY();
+        if (scopeDividerY >= 0) {
+            extractSection(graphics, font, "scope", top + scopeDividerY);
+        }
+        extractSection(graphics, font, "playback", top + playbackDividerY);
+        extractTweakRows(graphics, font, x);
         if (skyBlock) {
-            extractIslandParts(graphics, font, selected, x, textWidth);
+            extractScope(graphics, font, selected, x, textWidth);
+            extractSection(graphics, font, "overrides", top + overridesDividerY);
+            extractOverrides(graphics, font, selected, x, textWidth, viewTop, viewBottom);
+        } else {
+            extractIslandNote(graphics, font, selected, x, textWidth);
         }
     }
 
-    private void extractIslandParts(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x,
-                                    int textWidth) {
+    /**
+     * Whether any of {@code widget} shows between the scroll container's top and bottom.
+     */
+    private static boolean inView(AbstractWidget widget, int viewTop, int viewBottom) {
+        return widget.getBottom() > viewTop && widget.getY() < viewBottom;
+    }
+
+    private static Component islandNote(int islands) {
+        return Component.translatable(islands == 1
+                ? "enhancedsoundcontrol.menu.detail.island_note.one"
+                : "enhancedsoundcontrol.menu.detail.island_note", islands);
+    }
+
+    /**
+     * Off SkyBlock island values can't be edited (or heard), so say they exist and where to edit them.
+     */
+    private void extractIslandNote(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x,
+                                   int textWidth) {
+        int islands = overrides(selected).size();
+        if (islands == 0) {
+            return;
+        }
+        Component note = islandNote(islands);
+        int y = getTotalY() + islandNoteY;
+        for (FormattedCharSequence line : font.split(note, textWidth)) {
+            graphics.text(font, line, x, y, Palette.TEXT_MUTED, false);
+            y += LINE;
+        }
+    }
+
+    /**
+     * Each slider's label, and its number: amber when it differs from what Reset would restore.
+     */
+    private void extractTweakRows(GuiGraphicsExtractor graphics, Font font, int x) {
+        SoundTweak current = current();
+        SoundTweak fallback = fallback();
+        int numberRight = getTotalX() + getWidth() - PADDING - ResetButton.SIZE - GAP;
+        for (TweakRow row : tweakRows) {
+            int textY = getTotalY() + row.y() + (SLIDER_HEIGHT - font.lineHeight) / 2 + 1;
+            graphics.text(font, row.label(), x, textY, Palette.TEXT_SECONDARY, false);
+            String number = percent(row.slider().shownPercent());
+            boolean changed = row.field().applyAsInt(current) != row.field().applyAsInt(fallback);
+            graphics.text(font, number, numberRight - font.width(number), textY,
+                    changed ? Palette.ACCENT : Palette.TEXT_MUTED, false);
+        }
+    }
+
+    private static String percent(int value) {
+        return Component.translatable("enhancedsoundcontrol.menu.detail.percent", value).getString();
+    }
+
+    /**
+     * A section's divider across the card and its small grey caps label.
+     */
+    private void extractSection(GuiGraphicsExtractor graphics, Font font, String name, int dividerY) {
+        graphics.fill(getTotalX() + PADDING, dividerY, getTotalX() + getWidth() - PADDING, dividerY + 1,
+                Palette.DIVIDER);
+        String label = Component.translatable("enhancedsoundcontrol.menu.detail.section." + name).getString()
+                .toUpperCase(Locale.ROOT);
+        graphics.text(font, label, getTotalX() + PADDING, dividerY + 1 + SECTION_LABEL_GAP, Palette.TEXT_FAINT, false);
+    }
+
+    private void extractScope(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x, int textWidth) {
         scopeOptions = scopeOptions(selected);
         SoundScope scope = state.scope();
         boolean ownValues = !scope.isEverywhere()
                 && EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected, scope);
-        Objects.requireNonNull(removeOverrideButton).active = ownValues;
 
         int top = getTotalY();
         graphics.text(font, Component.translatable("enhancedsoundcontrol.menu.detail.editing"),
-                x, top + editingY + (Dropdown.HEIGHT - font.lineHeight) / 2 + 1, LABEL_COLOR, false);
+                x, top + editingY + (Dropdown.HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
 
         Component status;
         if (scope.isEverywhere()) {
@@ -322,21 +503,77 @@ public class SoundDetailPanel extends AbstractComponent {
                     ? Component.translatable("enhancedsoundcontrol.menu.detail.status.own", island)
                     : Component.translatable("enhancedsoundcontrol.menu.detail.status.using_everywhere");
         }
-        graphics.text(font, Text.ellipsize(font, status.getString(), textWidth), x, top + statusY,
-                ownValues ? OWN_VALUES_COLOR : STATUS_COLOR, false);
-
-        graphics.text(font, Text.ellipsize(font, overridesLine(selected), textWidth), x, top + overridesY,
-                STATUS_COLOR, false);
+        int dotY = top + statusY + (font.lineHeight - STATUS_DOT) / 2 - 1;
+        graphics.fill(x, dotY, x + STATUS_DOT, dotY + STATUS_DOT, ownValues ? Palette.ACCENT : Palette.TEXT_FAINT);
+        int textX = x + STATUS_DOT + GAP;
+        graphics.text(font, Text.ellipsize(font, status.getString(), textWidth - (textX - x)), textX, top + statusY,
+                ownValues ? Palette.ACCENT : Palette.TEXT_MUTED, false);
     }
 
-    private String overridesLine(Identifier sound) {
-        Set<String> islands = overrides(sound);
-        if (islands.isEmpty()) {
-            return Component.translatable("enhancedsoundcontrol.menu.detail.overrides.none").getString();
-        }
+    /**
+     * One row per island with its own values, sorted by name, each with its Remove.
+     */
+    private void extractOverrides(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x,
+                                  int textWidth, int viewTop, int viewBottom) {
         VisitedIslands visited = EnhancedSoundControl.VISITED_ISLANDS;
-        String names = String.join(", ", islands.stream().map(visited::name).sorted().toList());
-        return Component.translatable("enhancedsoundcontrol.menu.detail.overrides", names).getString();
+        shownOverrides = overrides(selected).stream()
+                .sorted(Comparator.comparing(visited::name).thenComparing(island -> island))
+                .toList();
+        ensureRemoveButtons(shownOverrides.size());
+        for (int i = 0; i < removeButtons.size(); i++) {
+            ButtonWidget remove = removeButtons.get(i);
+            remove.visible = i < shownOverrides.size() && inView(remove, viewTop, viewBottom);
+        }
+        int top = getTotalY() + overridesY;
+        if (shownOverrides.isEmpty()) {
+            graphics.text(font, Component.translatable("enhancedsoundcontrol.menu.detail.overrides.none"),
+                    x, top + (BUTTON_HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_MUTED, false);
+            return;
+        }
+        int nameWidth = textWidth - Math.min(REMOVE_BUTTON_WIDTH, textWidth) - GAP;
+        for (int i = 0; i < shownOverrides.size(); i++) {
+            String name = scopeName(SoundScope.ofIsland(shownOverrides.get(i))).getString();
+            graphics.text(font, Text.ellipsize(font, name, nameWidth), x,
+                    top + i * OVERRIDE_ROW + (BUTTON_HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
+        }
+    }
+
+    /**
+     * With nothing selected: a large note, what to do, and how many sounds are edited in this mode.
+     */
+    private void extractEmptyState(GuiGraphicsExtractor graphics, Font font, int textWidth, int viewHeight) {
+        List<FormattedCharSequence> hint = font.split(
+                Component.translatable("enhancedsoundcontrol.menu.detail.empty.hint"), textWidth);
+        int noteHeight = EMPTY_NOTE_SCALE * font.lineHeight;
+        int blockHeight = noteHeight + GAP * 2 + LINE + GAP + hint.size() * LINE + GAP * 2 + font.lineHeight;
+        int centerX = getTotalX() + getWidth() / 2;
+        int y = getTotalY() + (viewHeight - blockHeight) / 2;
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(centerX, y);
+        graphics.pose().scale(EMPTY_NOTE_SCALE, EMPTY_NOTE_SCALE);
+        graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.menu.detail.empty.icon"), 0, 0,
+                Palette.TEXT_FAINT);
+        graphics.pose().popMatrix();
+        y += noteHeight + GAP * 2;
+
+        graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.menu.detail.none"), centerX, y,
+                Palette.TEXT);
+        y += LINE + GAP;
+        for (FormattedCharSequence line : hint) {
+            graphics.centeredText(font, line, centerX, y, Palette.TEXT_MUTED);
+            y += LINE;
+        }
+        y += GAP * 2;
+
+        int edited = EnhancedSoundControl.SOUND_SETTINGS.edited(state.mode()).size();
+        Component mode = Component.translatable("enhancedsoundcontrol.mode." + state.mode().id());
+        Component summary = switch (edited) {
+            case 0 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.none", mode);
+            case 1 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.one", mode);
+            default -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited", edited, mode);
+        };
+        graphics.centeredText(font, summary, centerX, y, Palette.TEXT_FAINT);
     }
 
     private static String heardLine(Identifier sound) {

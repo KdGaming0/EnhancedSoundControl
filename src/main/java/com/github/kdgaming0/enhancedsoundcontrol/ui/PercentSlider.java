@@ -12,7 +12,10 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * A slider over whole percents, 0 to {@code max}, labelled e.g. "Volume: 50%".
+ * A flat slider over whole percents, 0 to {@code max}: a thin track filled in the accent colour up to a
+ * small handle, with an optional tick (e.g. at 100%). Its label and number are drawn by the owner beside
+ * it; the widget's own message ("Volume: 50%") is for narration. Vanilla still does the input (click,
+ * drag, arrow keys) and maps the mouse over the width minus 4px each side, which the track matches.
  *
  * <p>It doesn't own its value: each frame it shows what {@code read} returns, except while the player
  * is dragging it, and each step of a drag (or arrow key) is passed to {@code write}. So a reset or a
@@ -20,8 +23,18 @@ import java.util.function.IntSupplier;
  */
 public class PercentSlider extends AbstractSliderButton implements IWidget {
 
+    /**
+     * Vanilla's inset of the value range from each side (half its 8px handle).
+     */
+    private static final int INSET = 4;
+    private static final int TRACK_HEIGHT = 2;
+    private static final int HANDLE_WIDTH = 4;
+    private static final int HANDLE_HEIGHT = 10;
+    private static final int MARK_HEIGHT = 6;
+
     private final String labelKey;
     private final int max;
+    private final int mark;
     private final IntSupplier read;
     private final IntConsumer write;
 
@@ -32,14 +45,16 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     private boolean held;
 
     /**
-     * @param labelKey translation key with one {@code %s} for the number, e.g. {@code "Volume: %s%%"}
+     * @param labelKey translation key with one {@code %s} for the number, e.g. {@code "Volume: %s%%"}; narrated
+     * @param mark     a percent to mark on the track with a tick, or -1 for none
      * @param read     called only while the slider is visible
      */
-    public PercentSlider(int x, int y, int width, int height, String labelKey, int max,
+    public PercentSlider(int x, int y, int width, int height, String labelKey, int max, int mark,
                          IntSupplier read, IntConsumer write) {
         super(x, y, width, height, Component.empty(), 0);
         this.labelKey = labelKey;
         this.max = max;
+        this.mark = mark;
         this.read = read;
         this.write = write;
     }
@@ -54,6 +69,13 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
         return (int) Math.round(sliderValue * max);
     }
 
+    /**
+     * The percent on display, following a drag as it happens.
+     */
+    public int shownPercent() {
+        return percentOf(value);
+    }
+
     @Override
     public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (held && !Minecraft.getInstance().mouseHandler.isLeftPressed()) {
@@ -65,7 +87,31 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
                 show(stored);
             }
         }
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+        extractFlat(graphics);
+        handleCursor(graphics);
+    }
+
+    private void extractFlat(GuiGraphicsExtractor graphics) {
+        int left = getX() + INSET;
+        int right = getRight() - INSET;
+        int centerY = getY() + getHeight() / 2;
+        int trackTop = centerY - TRACK_HEIGHT / 2;
+        int handleX = left + (int) Math.round(value * (right - left));
+
+        graphics.fill(left, trackTop, handleX, trackTop + TRACK_HEIGHT, Palette.ACCENT);
+        graphics.fill(handleX, trackTop, right, trackTop + TRACK_HEIGHT, Palette.TRACK);
+        if (mark >= 0) {
+            int markX = left + (int) Math.round((double) mark / max * (right - left));
+            graphics.fill(markX, centerY - MARK_HEIGHT / 2, markX + 1, centerY + MARK_HEIGHT / 2, Palette.TEXT_FAINT);
+        }
+
+        int handleLeft = handleX - HANDLE_WIDTH / 2;
+        int handleTop = centerY - HANDLE_HEIGHT / 2;
+        if (isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard()) {
+            graphics.outline(handleLeft - 1, handleTop - 1, HANDLE_WIDTH + 2, HANDLE_HEIGHT + 2, Palette.ACCENT);
+        }
+        graphics.fill(handleLeft, handleTop, handleLeft + HANDLE_WIDTH, handleTop + HANDLE_HEIGHT,
+                held || isHovered() ? Palette.TEXT : Palette.TEXT_SECONDARY);
     }
 
     @Override

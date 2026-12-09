@@ -21,6 +21,10 @@ public final class PlayDescription {
     private static final long SECOND = 1000;
     private static final long MINUTE = 60 * SECOND;
     private static final long HOUR = 60 * MINUTE;
+    /**
+     * A play this recent reads "just now" and gets the list's just-played dot.
+     */
+    public static final long JUST_NOW_MS = 2 * SECOND;
 
     private PlayDescription() {
     }
@@ -29,12 +33,31 @@ public final class PlayDescription {
      * "×12 · 3s ago · 4 blocks NE · near Cow": how often, how long ago, and where it last played.
      */
     public static String summarize(HeardSound heard, @Nullable Player player, long now) {
-        String where = describe(heard.last(), player);
-        String when = text("enhancedsoundcontrol.heard.count", heard.count()) + SEPARATOR + ago(now - heard.last().time());
-        return where.isEmpty() ? when : when + SEPARATOR + where;
+        return join(when(heard, now), describe(heard.last(), player));
+    }
+
+    /**
+     * "×12 · 3s ago": how often and how long ago.
+     */
+    public static String when(HeardSound heard, long now) {
+        return text("enhancedsoundcontrol.heard.count", heard.count()) + SEPARATOR + ago(now - heard.last().time());
+    }
+
+    /**
+     * Joins two descriptions with the separator, skipping an empty one.
+     */
+    public static String join(String first, String second) {
+        return first.isEmpty() ? second : second.isEmpty() ? first : first + SEPARATOR + second;
+    }
+
+    public static boolean isJustNow(HeardSound heard, long now) {
+        return now - heard.last().time() < JUST_NOW_MS;
     }
 
     private static String ago(long millis) {
+        if (millis < JUST_NOW_MS) {
+            return text("enhancedsoundcontrol.heard.just_now");
+        }
         if (millis < MINUTE) {
             return text("enhancedsoundcontrol.heard.seconds_ago", Math.max(0, millis / SECOND));
         }
@@ -42,6 +65,14 @@ public final class PlayDescription {
             return text("enhancedsoundcontrol.heard.minutes_ago", millis / MINUTE);
         }
         return text("enhancedsoundcontrol.heard.hours_ago", millis / HOUR);
+    }
+
+    /**
+     * {@link #describe} for a list row: empty instead of "no position", which would fill every music and
+     * UI row while saying nothing useful there (the detail panel still says it).
+     */
+    public static String describeInList(SoundPlay play, @Nullable Player player) {
+        return play.position() == null ? "" : describe(play, player);
     }
 
     public static String describe(SoundPlay play, @Nullable Player player) {

@@ -1,6 +1,7 @@
 package com.github.kdgaming0.enhancedsoundcontrol.finder;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -37,9 +38,9 @@ public final class FinderHud implements HudElement {
     private static final int LABEL_PADDING = 2;
     private static final int STATUS_Y = 4;
 
-    private static final int MARKER_RGB = 0xFFB020;
+    private static final int MARKER_RGB = Palette.rgb(Palette.ACCENT);
     private static final int OUTLINE_RGB = 0x000000;
-    private static final int TEXT_RGB = 0xFFFFFF;
+    private static final int TEXT_RGB = Palette.rgb(Palette.TEXT);
     private static final int LABEL_BACKGROUND_ALPHA = 0x80;
 
     private static final float MIN_FADE = 0.05F;

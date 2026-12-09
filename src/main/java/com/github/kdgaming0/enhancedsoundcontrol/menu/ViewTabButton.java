@@ -1,6 +1,10 @@
 package com.github.kdgaming0.enhancedsoundcontrol.menu;
 
 import com.daqem.uilib.api.widget.IWidget;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
@@ -13,12 +17,21 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.Supplier;
 
 /**
- * A vanilla menu tab for one {@link SoundView}. Vanilla tab buttons are selected by their tab bar
- * when they take focus; these stand alone in the list column, so they select on click or Enter.
+ * A flat tab for one {@link SoundView}: text only, the selected tab underlined in the accent colour, a
+ * hovered or focused one with a faint underline. Selection stays vanilla's ({@link TabManager}); only the
+ * drawing is replaced. Vanilla tab buttons are selected by their tab bar when they take focus; these stand
+ * alone in the list column, so they select on click or Enter.
  */
 public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
 
-    public static final int HEIGHT = 24;
+    public static final int HEIGHT = 16;
+    /**
+     * Space on each side of the label; the underline spans only the label.
+     */
+    public static final int PADDING_X = 4;
+
+    private static final int SELECTED_UNDERLINE = 2;
+    private static final int FOCUS_UNDERLINE = 1;
 
     private final TabManager tabManager;
     private final ViewTab viewTab;
@@ -34,7 +47,30 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
     protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                             float partialTick) {
         setMessage(viewTab.getTabTitle()); // the Edited count changes while the menu is open
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+        Font font = Minecraft.getInstance().font;
+        boolean selected = isSelected();
+        boolean hot = isHoveredOrFocused();
+
+        int textX = getX() + PADDING_X;
+        int textY = getY() + (getHeight() - SELECTED_UNDERLINE - font.lineHeight) / 2 + 1;
+        int color = selected || hot ? Palette.TEXT : Palette.TEXT_MUTED;
+        int room = getWidth() - 2 * PADDING_X;
+        int textWidth = font.width(getMessage());
+        if (textWidth <= room) {
+            graphics.text(font, getMessage(), textX, textY, color, true);
+        } else {
+            String cut = Text.ellipsize(font, getMessage().getString(), room);
+            graphics.text(font, cut, textX, textY, color, true);
+            textWidth = font.width(cut);
+        }
+
+        int underlineRight = Math.min(textX + textWidth, getRight() - PADDING_X);
+        int bottom = getBottom();
+        if (selected) {
+            graphics.fill(textX, bottom - SELECTED_UNDERLINE, underlineRight, bottom, Palette.ACCENT);
+        } else if (hot) {
+            graphics.fill(textX, bottom - FOCUS_UNDERLINE, underlineRight, bottom, Palette.TEXT_FAINT);
+        }
     }
 
     @Override

@@ -41,14 +41,6 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
     private static final int CHECKBOX_SIZE = 7;
     private static final int ARROW_WIDTH = 5;
 
-    private static final int BOX_FILL = 0xFF000000;
-    private static final int BORDER = 0xFFA0A0A0;
-    private static final int BORDER_ACTIVE = 0xFFFFFFFF;
-    private static final int POPUP_FILL = 0xF0101010;
-    private static final int HIGHLIGHT_FILL = 0x40FFFFFF;
-    private static final int TEXT = 0xFFE0E0E0;
-    private static final int TEXT_SELECTED = 0xFFFFFFFF;
-    private static final int CHECK_FILL = 0xFFE0E0E0;
 
     /**
      * Asked whenever the list is used, so the options can change while the dropdown exists.
@@ -245,7 +237,23 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         }
     }
 
+    public int preferredWidth() {
+        Font font = Minecraft.getInstance().font;
+        int widest = 0;
+        for (int row = 0; row < rowCount(); row++) {
+            widest = Math.max(widest, font.width(rowLabel(row)));
+        }
+        int box = widest + 3 * PADDING_X + ARROW_WIDTH;
+        int list = widest + 2 * PADDING_X + (multiSelect ? CHECKBOX_SIZE + PADDING_X : 0);
+        return Math.max(box, list);
+    }
+
     // Drawing
+
+    public static void frame(GuiGraphicsExtractor graphics, int x, int y, int width, int height, boolean active) {
+        graphics.outline(x, y, width, height, active ? Palette.TEXT : Palette.TEXT_MUTED);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, Palette.FIELD);
+    }
 
     @Override
     protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
@@ -256,19 +264,18 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         int right = x + getWidth();
         int bottom = y + getHeight();
 
-        graphics.fill(x, y, right, bottom, open || isHoveredOrFocused() ? BORDER_ACTIVE : BORDER);
-        graphics.fill(x + 1, y + 1, right - 1, bottom - 1, BOX_FILL);
+        frame(graphics, x, y, getWidth(), getHeight(), open || isHoveredOrFocused());
 
         int textWidth = getWidth() - 3 * PADDING_X - ARROW_WIDTH;
         graphics.text(font, Text.ellipsize(font, summary.get().getString(), textWidth),
-                x + PADDING_X, y + (getHeight() - font.lineHeight) / 2 + 1, TEXT, false);
+                x + PADDING_X, y + (getHeight() - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
 
         // A small triangle pointing down (closed) or up (open).
         int arrowX = right - PADDING_X - ARROW_WIDTH;
         int arrowY = y + (getHeight() - 3) / 2;
         for (int i = 0; i < 3; i++) {
             int rowY = open ? arrowY + 2 - i : arrowY + i;
-            graphics.fill(arrowX + i, rowY, arrowX + ARROW_WIDTH - i, rowY + 1, TEXT);
+            graphics.fill(arrowX + i, rowY, arrowX + ARROW_WIDTH - i, rowY + 1, Palette.TEXT_SECONDARY);
         }
     }
 
@@ -284,32 +291,32 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         int top = popupTop();
         int right = x + getWidth();
 
-        graphics.fill(x, top, right, top + popupHeight(), BORDER_ACTIVE);
-        graphics.fill(x + 1, top + 1, right - 1, top + popupHeight() - 1, POPUP_FILL);
+        graphics.fill(x, top, right, top + popupHeight(), Palette.TEXT);
+        graphics.fill(x + 1, top + 1, right - 1, top + popupHeight() - 1, Palette.POPUP);
 
         int hoveredRow = rowAt(mouseX, mouseY);
         for (int row = 0; row < rowCount(); row++) {
             int rowY = top + 1 + row * OPTION_HEIGHT;
             boolean selected = isRowSelected(row);
             if (row == hoveredRow || row == highlighted) {
-                graphics.fill(x + 1, rowY, right - 1, rowY + OPTION_HEIGHT, HIGHLIGHT_FILL);
+                graphics.fill(x + 1, rowY, right - 1, rowY + OPTION_HEIGHT, Palette.SELECTED);
             }
 
             int textX = x + PADDING_X;
             if (multiSelect) {
                 int boxY = rowY + (OPTION_HEIGHT - CHECKBOX_SIZE) / 2;
-                graphics.outline(textX, boxY, CHECKBOX_SIZE, CHECKBOX_SIZE, BORDER);
+                graphics.outline(textX, boxY, CHECKBOX_SIZE, CHECKBOX_SIZE, Palette.TEXT_MUTED);
                 if (selected) {
-                    graphics.fill(textX + 2, boxY + 2, textX + CHECKBOX_SIZE - 2, boxY + CHECKBOX_SIZE - 2, CHECK_FILL);
+                    graphics.fill(textX + 2, boxY + 2, textX + CHECKBOX_SIZE - 2, boxY + CHECKBOX_SIZE - 2, Palette.ACCENT);
                 }
                 textX += CHECKBOX_SIZE + PADDING_X;
             } else if (selected) {
-                graphics.fill(x + 1, rowY, x + 3, rowY + OPTION_HEIGHT, CHECK_FILL);
+                graphics.fill(x + 1, rowY, x + 3, rowY + OPTION_HEIGHT, Palette.ACCENT);
             }
 
             graphics.text(font, Text.ellipsize(font, rowLabel(row).getString(), right - PADDING_X - textX),
                     textX, rowY + (OPTION_HEIGHT - font.lineHeight) / 2 + 1,
-                    selected ? TEXT_SELECTED : TEXT, false);
+                    selected ? Palette.TEXT : Palette.TEXT_SECONDARY, false);
         }
     }
 

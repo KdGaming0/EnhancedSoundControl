@@ -3,6 +3,10 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 import com.daqem.uilib.gui.component.AbstractComponent;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
+import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
+import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayDescription;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.Pill;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.ResetButton;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.Text;
 import net.minecraft.client.Minecraft;
@@ -10,15 +14,29 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
- * One sound in the list: its name with its id underneath, and on the right a summary of its settings
- * ("Vol 50% · Freq 10%"). Rows in the Edited view also get a reset button.
+ * One sound in the list, two lines:
+ * <pre>
+ * •  Name [Vol 50%] [2 islands]                 ×12 · 3s ago  ↺
+ *    Blocks  entity.minecart.riding        15 blocks W · near Minecart
+ * </pre>
+ * The dot marks a sound heard in the last moment. Line 1 is the name with its settings badges straight
+ * after it, and how often and when it was heard on the right. Line 2 starts with the sound's category,
+ * then its id unless that is the name, and says where it last played on the right (nothing for a sound
+ * with no position, such as music). Badges are never cut, but those that don't fit beside the name become
+ * a "+N" pill; on line 1 "when" gives way before the name, on line 2 the id before where. Hovering a row
+ * with cut text or badges shows them whole. Rows in the Edited view also
+ * get a reset button.
  *
  * <p>The scroll container lays out and draws every row every frame, so a row that is scrolled out of
  * view returns before drawing anything; only the few visible rows cost text rendering. Clicks on the
@@ -26,54 +44,56 @@ import java.util.function.Supplier;
  */
 public class SoundRow extends AbstractComponent {
 
-    public static final int HEIGHT = 22;
+    public static final int HEIGHT = 24;
 
+    /**
+     * Left of the text: room for the just-played dot.
+     */
+    private static final int GUTTER = 10;
+    private static final int DOT_X = 4;
+    private static final int DOT_SIZE = 3;
     private static final int PADDING_X = 4;
     private static final int GAP = 6;
-    private static final int NAME_Y = 3;
-    private static final int ID_Y = 12;
-    private static final int NAME_COLOR = 0xFFFFFFFF;
-    private static final int ID_COLOR = 0xFF808080;
-    private static final int SUMMARY_COLOR = 0xFFFFD35C;
-    private static final int HEARD_COLOR = 0xFFA0A0A0;
+    private static final int PILL_GAP = 3;
+    private static final int LINE_1_Y = 4;
+    private static final int LINE_2_Y = 14;
     /**
-     * The heard line may take at most this share of the row, so the id keeps some room.
+     * The least room the name and the id keep before the text beside them is cut instead.
      */
-    private static final float HEARD_MAX_SHARE = 0.6F;
-    private static final int HOVER_FILL = 0x20FFFFFF;
-    private static final int SELECTED_FILL = 0x40FFFFFF;
-    private static final int SELECTED_MARK = 0xFFFFFFFF;
+    private static final int MIN_NAME_WIDTH = 40;
+    private static final int MIN_ID_WIDTH = 30;
 
     private final CatalogEntry entry;
     private final BooleanSupplier selected;
-    private final Supplier<String> summary;
-    private final Supplier<String> heard;
+    private final Supplier<List<SoundSummary.Badge>> badges;
+    private final Supplier<HeardSound> heard;
     private final @Nullable ResetButton resetButton;
     private final String name;
     private final String id;
+    private final boolean showsId;
+    private final String category;
     private final String searchText;
 
-    private String nameFittedFor;
-    private int nameFittedWidth = -1;
-    private String fittedName;
-    private String idFittedFor;
-    private int idFittedWidth = -1;
-    private String fittedId;
+    private final Fitted fittedName = new Fitted();
+    private final Fitted fittedId = new Fitted();
 
     /**
-     * @param summary the settings summary beside the name, empty for an unedited sound
-     * @param heard   when and where it was heard, beside the id; empty to show none
-     * @param reset   when not null, the row shows a reset button that runs it
+     * @param badges the settings badges beside the name, empty for an unedited sound
+     * @param heard  what was heard of the sound this session, or null when it wasn't
+     * @param reset  when not null, the row shows a reset button that runs it
      */
-    public SoundRow(CatalogEntry entry, int width, BooleanSupplier selected, Supplier<String> summary,
-                    Supplier<String> heard, @Nullable Runnable reset) {
+    public SoundRow(CatalogEntry entry, int width, BooleanSupplier selected,
+                    Supplier<List<SoundSummary.Badge>> badges, Supplier<HeardSound> heard,
+                    @Nullable Runnable reset) {
         super(0, 0, width, HEIGHT);
         this.entry = entry;
         this.selected = selected;
-        this.summary = summary;
+        this.badges = badges;
         this.heard = heard;
         this.name = entry.name().getString();
         this.id = SoundIds.display(entry.id());
+        this.showsId = !id.equals(name); // no subtitle: the name already is the id
+        this.category = categoryLabel(entry.categories());
         this.searchText = SoundSearch.normalize(name + '\n' + entry.id());
         if (reset != null) {
             this.resetButton = new ResetButton(width - PADDING_X - ResetButton.SIZE, (HEIGHT - ResetButton.SIZE) / 2,
@@ -85,6 +105,26 @@ public class SoundRow extends AbstractComponent {
         } else {
             this.resetButton = null;
         }
+    }
+
+    /**
+     * The first category in vanilla's order, with "+1" etc. when the sound plays in more.
+     */
+    static String categoryLabel(Set<SoundSource> categories) {
+        SoundSource first = null;
+        for (SoundSource category : SoundSource.values()) {
+            if (categories.contains(category)) {
+                first = category;
+                break;
+            }
+        }
+        if (first == null) {
+            return "";
+        }
+        String label = Component.translatable("enhancedsoundcontrol.menu.category." + first.getName()).getString();
+        return categories.size() == 1 ? label : label + " "
+                + Component.translatable("enhancedsoundcontrol.menu.list.more_categories", categories.size() - 1)
+                .getString();
     }
 
     public CatalogEntry entry() {
@@ -125,42 +165,126 @@ public class SoundRow extends AbstractComponent {
         int y = getTotalY();
         int right = x + getWidth();
         int bottom = y + getHeight();
+        boolean hovered = isHovered(mouseX, mouseY, parentHeight);
 
+        if (hovered) {
+            graphics.fill(x, y, right, bottom, Palette.HOVER);
+        }
         if (selected.getAsBoolean()) {
-            graphics.fill(x, y, right, bottom, SELECTED_FILL);
-            graphics.fill(x, y, x + 2, bottom, SELECTED_MARK);
-        } else if (isHovered(mouseX, mouseY, parentHeight)) {
-            graphics.fill(x, y, right, bottom, HOVER_FILL);
+            graphics.outline(x, y, getWidth(), getHeight(), Palette.ACCENT);
+        } else {
+            graphics.fill(x, bottom - 1, right, bottom, Palette.ROW_LINE);
         }
 
         Font font = Minecraft.getInstance().font;
-        int left = x + PADDING_X;
+        long now = Util.getMillis();
+        HeardSound heardSound = heard.get();
+        List<SoundSummary.Badge> rowBadges = badges.get();
+        String when = heardSound == null ? "" : PlayDescription.when(heardSound, now);
+        String where = heardSound == null ? ""
+                : PlayDescription.describeInList(heardSound.last(), Minecraft.getInstance().player);
+
+        if (heardSound != null && PlayDescription.isJustNow(heardSound, now)) {
+            int dotY = y + LINE_1_Y + (font.lineHeight - DOT_SIZE) / 2 - 1;
+            graphics.fill(x + DOT_X, dotY, x + DOT_X + DOT_SIZE, dotY + DOT_SIZE, Palette.ACCENT);
+        }
+
+        int left = x + GUTTER;
         int textRight = right - PADDING_X - (resetButton != null ? ResetButton.SIZE + GAP : 0);
+        int textWidth = textRight - left;
+        boolean cut = false;
 
-        String summaryText = summary.get();
-        int summaryWidth = summaryText.isEmpty() ? 0 : font.width(summaryText);
-        int nameWidth = textRight - summaryWidth - (summaryWidth > 0 ? GAP : 0) - left;
-        if (nameWidth != nameFittedWidth || !summaryText.equals(nameFittedFor)) {
-            nameFittedFor = summaryText;
-            nameFittedWidth = nameWidth;
-            fittedName = Text.ellipsize(font, name, nameWidth);
-        }
-        graphics.text(font, fittedName, left, y + NAME_Y, NAME_COLOR, false);
-        if (summaryWidth > 0) {
-            graphics.text(font, summaryText, textRight - summaryWidth, y + NAME_Y, SUMMARY_COLOR, false);
+        // Line 1: name, its badges straight after it, and when it was heard on the right. Badges are never
+        // cut; the ones that don't fit beside the name's least room become a "+N" pill.
+        int line1 = y + LINE_1_Y;
+        List<SoundSummary.Badge> shownBadges = fitBadges(font, rowBadges, textWidth - MIN_NAME_WIDTH - GAP);
+        boolean badgesCut = shownBadges != rowBadges;
+        cut |= badgesCut;
+        int badgesWidth = badgesWidth(font, shownBadges);
+        int badgesRoom = badgesWidth > 0 ? GAP + badgesWidth : 0;
+        String fittedWhen = Text.ellipsize(font, when,
+                Math.max(0, textWidth - MIN_NAME_WIDTH - badgesRoom - GAP));
+        cut |= !fittedWhen.equals(when);
+        int whenWidth = font.width(fittedWhen);
+        graphics.text(font, fittedWhen, textRight - whenWidth, line1, Palette.TEXT_MUTED, false);
+        int nameWidth = textWidth - badgesRoom - (whenWidth > 0 ? whenWidth + GAP : 0);
+        String shownName = fittedName.fit(font, name, nameWidth);
+        cut |= !shownName.equals(name);
+        graphics.text(font, shownName, left, line1, Palette.TEXT, false);
+        drawBadges(graphics, font, shownBadges, left + font.width(shownName) + GAP, line1);
+
+        // Line 2: category, id, and where it played on the right. The id gives way first.
+        int line2 = y + LINE_2_Y;
+        int categoryWidth = font.width(category);
+        graphics.text(font, category, left, line2, Palette.TEXT_MUTED, false);
+        int idLeft = left + categoryWidth + (categoryWidth > 0 ? GAP : 0);
+        int keptLeft = idLeft - left + (showsId ? MIN_ID_WIDTH : 0);
+        String line2Right = Text.ellipsize(font, where, Math.max(0, textWidth - keptLeft - GAP));
+        cut |= !line2Right.equals(where);
+        int line2RightWidth = font.width(line2Right);
+        graphics.text(font, line2Right, textRight - line2RightWidth, line2, Palette.TEXT_MUTED, false);
+        if (showsId) {
+            int idWidth = textRight - line2RightWidth - (line2RightWidth > 0 ? GAP : 0) - idLeft;
+            String fitted = fittedId.fit(font, id, idWidth);
+            cut |= !fitted.equals(id);
+            graphics.text(font, fitted, idLeft, line2, Palette.TEXT_FAINT, false);
         }
 
-        String heardText = Text.ellipsize(font, heard.get(), (int) ((textRight - left) * HEARD_MAX_SHARE));
-        int heardWidth = heardText.isEmpty() ? 0 : font.width(heardText);
-        int idWidth = textRight - heardWidth - (heardWidth > 0 ? GAP : 0) - left;
-        if (idWidth != idFittedWidth || !heardText.equals(idFittedFor)) {
-            idFittedFor = heardText;
-            idFittedWidth = idWidth;
-            fittedId = Text.ellipsize(font, id, idWidth);
+        boolean overReset = resetButton != null && mouseX >= textRight;
+        if (cut && hovered && !overReset) {
+            List<Component> lines = new ArrayList<>(4);
+            lines.add(Component.literal(name));
+            if (badgesCut) {
+                StringJoiner all = new StringJoiner(" ");
+                rowBadges.forEach(badge -> all.add(badge.text()));
+                lines.add(Component.literal(all.toString()).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
+            }
+            if (showsId) {
+                lines.add(Component.literal(id).withColor(Palette.rgb(Palette.TEXT_MUTED)));
+            }
+            String heardLine = PlayDescription.join(when, where);
+            if (!heardLine.isEmpty()) {
+                lines.add(Component.literal(heardLine).withColor(Palette.rgb(Palette.TEXT_MUTED)));
+            }
+            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
         }
-        graphics.text(font, fittedId, left, y + ID_Y, ID_COLOR, false);
-        if (heardWidth > 0) {
-            graphics.text(font, heardText, textRight - heardWidth, y + ID_Y, HEARD_COLOR, false);
+    }
+
+    private static int badgesWidth(Font font, List<SoundSummary.Badge> badges) {
+        int width = 0;
+        for (SoundSummary.Badge badge : badges) {
+            width += (width > 0 ? PILL_GAP : 0) + Pill.width(font, badge.text());
+        }
+        return width;
+    }
+
+    /**
+     * The badges that fit in {@code maxWidth}: all of them (the same list) when they fit, else the first
+     * ones followed by a "+N" pill for the rest, or nothing when not even that fits.
+     */
+    private static List<SoundSummary.Badge> fitBadges(Font font, List<SoundSummary.Badge> badges, int maxWidth) {
+        if (badges.isEmpty() || badgesWidth(font, badges) <= maxWidth) {
+            return badges;
+        }
+        for (int kept = badges.size() - 1; kept >= 0; kept--) {
+            List<SoundSummary.Badge> shown = new ArrayList<>(badges.subList(0, kept));
+            shown.add(new SoundSummary.Badge(Component.translatable("enhancedsoundcontrol.menu.list.more_badges",
+                    badges.size() - kept).getString(), false));
+            if (badgesWidth(font, shown) <= maxWidth) {
+                return shown;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * Draws the badges left to right from {@code left}.
+     */
+    private static void drawBadges(GuiGraphicsExtractor graphics, Font font, List<SoundSummary.Badge> badges,
+                                   int left, int textY) {
+        int x = left;
+        for (SoundSummary.Badge badge : badges) {
+            x += Pill.draw(graphics, font, badge.text(), x, textY, badge.muted()) + PILL_GAP;
         }
     }
 
@@ -173,5 +297,22 @@ public class SoundRow extends AbstractComponent {
         int viewTop = getParentY();
         return mouseX >= x && mouseX < x + getWidth()
                 && mouseY >= Math.max(y, viewTop) && mouseY < Math.min(y + getHeight(), viewTop + parentHeight);
+    }
+
+    /**
+     * A text cut to a width, kept until the width changes (the name and id never do).
+     */
+    private static final class Fitted {
+
+        private int width = -1;
+        private String fitted;
+
+        String fit(Font font, String text, int width) {
+            if (width != this.width) {
+                this.width = width;
+                this.fitted = Text.ellipsize(font, text, Math.max(0, width));
+            }
+            return fitted;
+        }
     }
 }

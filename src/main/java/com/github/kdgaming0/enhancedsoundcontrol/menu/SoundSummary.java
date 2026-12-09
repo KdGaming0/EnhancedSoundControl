@@ -10,39 +10,55 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The short text on the right of an edited row, e.g. "Vol 50% · Freq 10% · 2 islands".
+ * The badges on an edited row, e.g. [Vol 50%] [Freq 10%] [2 islands], or [Muted] for 0% volume.
  */
 public final class SoundSummary {
 
-    private static final String SEPARATOR = " · ";
+    /**
+     * One badge; {@code muted} draws it as a warning.
+     */
+    public record Badge(String text, boolean muted) {
+    }
 
     private SoundSummary() {
     }
 
     /**
      * Empty when the sound has no settings in the mode.
+     *
+     * @param showIslands whether to add the island count; off SkyBlock island values don't apply, so the
+     *                    badge would only confuse (the detail panel mentions them instead)
      */
-    public static String of(@Nullable SoundEntry entry, SoundMode mode) {
+    public static List<Badge> of(@Nullable SoundEntry entry, SoundMode mode, boolean showIslands) {
         if (entry == null || entry.isEmpty()) {
-            return "";
+            return List.of();
         }
-        List<String> parts = new ArrayList<>(3);
+        List<Badge> badges = new ArrayList<>(3);
         SoundTweak everywhere = entry.everywhere();
         if (everywhere != null) {
             SoundTweak baseline = mode.baseline();
-            if (everywhere.volume() != baseline.volume()) {
-                parts.add(Component.translatable("enhancedsoundcontrol.menu.summary.volume", everywhere.volume()).getString());
-            }
-            if (everywhere.frequency() != baseline.frequency()) {
-                parts.add(Component.translatable("enhancedsoundcontrol.menu.summary.frequency", everywhere.frequency()).getString());
+            if (everywhere.volume() == 0) {
+                badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.muted"), true));
+            } else {
+                if (everywhere.volume() != baseline.volume()) {
+                    badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.volume", everywhere.volume()), false));
+                }
+                if (everywhere.frequency() != baseline.frequency()) {
+                    badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.frequency", everywhere.frequency()),
+                            false));
+                }
             }
         }
         int islands = entry.islands().size();
-        if (islands > 0) {
-            parts.add(Component.translatable(islands == 1
+        if (showIslands && islands > 0) {
+            badges.add(new Badge(text(islands == 1
                     ? "enhancedsoundcontrol.menu.summary.island"
-                    : "enhancedsoundcontrol.menu.summary.islands", islands).getString());
+                    : "enhancedsoundcontrol.menu.summary.islands", islands), false));
         }
-        return String.join(SEPARATOR, parts);
+        return List.copyOf(badges);
+    }
+
+    private static String text(String key, Object... args) {
+        return Component.translatable(key, args).getString();
     }
 }

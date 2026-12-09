@@ -1,7 +1,7 @@
 package com.github.kdgaming0.enhancedsoundcontrol.menu;
 
-import com.daqem.uilib.gui.widget.ScrollContainerWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.ThinScrollContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.NotNull;
@@ -13,16 +13,15 @@ import java.util.function.Consumer;
 /**
  * The scrolling list of {@link SoundRow}s. Clicking a row reports its sound through {@code onSelect}.
  */
-public class SoundListWidget extends ScrollContainerWidget {
+public class SoundListWidget extends ThinScrollContainer {
 
-    public static final int SCROLLBAR_WIDTH = 6;
     private static final int SCROLL_ROWS_PER_NOTCH = 2;
 
     private final Consumer<CatalogEntry> onSelect;
     private List<SoundRow> rows = List.of();
 
     public SoundListWidget(int width, int height, Consumer<CatalogEntry> onSelect) {
-        super(width, height, 0);
+        super(width, height);
         this.onSelect = onSelect;
     }
 

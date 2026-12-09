@@ -31,6 +31,7 @@ public enum SoundSort {
     public boolean usesPlays() {
         return usesPlays;
     }
+
     public boolean usesSettings() {
         return this == EDITED_FIRST;
     }

@@ -2,18 +2,15 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 
 import com.daqem.uilib.gui.AbstractScreen;
 import com.daqem.uilib.gui.widget.ButtonWidget;
-import com.daqem.uilib.gui.widget.EditBoxWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
-import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
-import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayDescription;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPreview;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundScope;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettings;
-import com.github.kdgaming0.enhancedsoundcontrol.ui.Dropdown;
+import com.github.kdgaming0.enhancedsoundcontrol.ui.*;
 import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,29 +47,29 @@ public class SoundMenuScreen extends AbstractScreen {
     private static final int HEADER_Y = 3;
     private static final int MODE_BUTTON_WIDTH = 90;
     private static final int SETTINGS_BUTTON_WIDTH = 60;
-    private static final int TABS_TOP = HEADER_Y + 20 + GAP;
-    private static final int MAX_TAB_WIDTH = 80;
-    private static final int RESET_ALL_WIDTH = 70;
+    private static final int CARD_TOP = HEADER_Y + 20 + GAP;
+    private static final int CARD_PADDING = 8;
+    private static final int TABS_TOP = CARD_TOP + CARD_PADDING;
+    private static final int WIDEST_EDITED_COUNT = 999;
     private static final int BUTTON_HEIGHT = 20;
     private static final int FILTER_TOP = TABS_TOP + ViewTabButton.HEIGHT + GAP;
     private static final int FILTER_HEIGHT = 16;
-    private static final int CATEGORY_DROPDOWN_WIDTH = 90;
-    private static final int SORT_DROPDOWN_WIDTH = 80;
+    private static final int MIN_SEARCH_WIDTH = 80;
     private static final int SEARCH_MAX_LENGTH = 64;
     private static final int NO_MOUSE = -10_000;
     private static final long PLAY_REFRESH_MS = 1000;
 
-    private static final int TITLE_COLOR = 0xFFFFFFFF;
-    private static final int MUTED_COLOR = 0xFF808080;
-    private static final int PANEL_COLOR = 0x80000000;
 
     private final SoundCatalog catalog;
     private final SoundMenuState state = new SoundMenuState();
 
     private SoundListWidget list;
     private SoundDetailPanel detail;
+    private ThinScrollContainer detailScroll;
+    private @Nullable Identifier detailShownFor;
+    private int titleX;
+    private boolean showsTitle;
     private boolean builtOnSkyBlock;
-    private ButtonWidget resetAll;
     private final List<Dropdown<?>> dropdowns = new ArrayList<>();
     private List<SoundRow> allRows = List.of();
     private ListFilter shownFilter;
@@ -82,7 +79,8 @@ public class SoundMenuScreen extends AbstractScreen {
 
     private SoundSettings summarySettings;
     private SoundMode summaryMode;
-    private final Map<Identifier, String> summaries = new HashMap<>();
+    private boolean summaryOnSkyBlock;
+    private final Map<Identifier, List<SoundSummary.Badge>> summaries = new HashMap<>();
 
     public SoundMenuScreen() {
         super(Component.translatable("enhancedsoundcontrol.menu.title"));
@@ -94,41 +92,26 @@ public class SoundMenuScreen extends AbstractScreen {
     @Override
     protected void init() {
         int columnWidth = (this.width - 3 * MARGIN) / 2;
+        int innerX = MARGIN + CARD_PADDING;
+        int innerWidth = columnWidth - 2 * CARD_PADDING;
         int listTop = FILTER_TOP + FILTER_HEIGHT + GAP;
-        int listHeight = this.height - listTop - MARGIN;
+        int listHeight = this.height - MARGIN - CARD_PADDING - listTop;
         double previousScroll = this.list != null ? this.list.scrollAmount() : 0;
         dropdowns.clear();
 
         addHeaderButtons();
-        addViewTabs(columnWidth, listTop, listHeight);
-
-        this.resetAll = new ButtonWidget(MARGIN + columnWidth - RESET_ALL_WIDTH,
-                TABS_TOP + (ViewTabButton.HEIGHT - BUTTON_HEIGHT) / 2, RESET_ALL_WIDTH, BUTTON_HEIGHT,
-                Component.translatable("enhancedsoundcontrol.menu.reset_all"), button -> confirmResetAll());
+        ResetAllButton resetAll = new ResetAllButton(innerX + innerWidth, TABS_TOP, ViewTabButton.HEIGHT,
+                Component.translatable("enhancedsoundcontrol.menu.reset_all"),
+                () -> !SOUND_SETTINGS.edited(state.mode()).isEmpty(), this::confirmResetAll);
+        addViewTabs(innerX, innerWidth - resetAll.getWidth() - GAP, listTop, innerWidth, listHeight);
         addWidget(resetAll);
-
-        int dropdownCap = (columnWidth - 2 * GAP) / 4;
-        int sortWidth = Math.min(SORT_DROPDOWN_WIDTH, dropdownCap);
-        int categoryWidth = Math.min(CATEGORY_DROPDOWN_WIDTH, dropdownCap);
-        int searchWidth = columnWidth - sortWidth - categoryWidth - 2 * GAP;
-        EditBoxWidget search = new EditBoxWidget(this.font, MARGIN, FILTER_TOP, searchWidth, FILTER_HEIGHT,
-                Component.translatable("enhancedsoundcontrol.menu.search"));
-        search.setMaxLength(SEARCH_MAX_LENGTH);
-        search.setHint(Component.translatable("enhancedsoundcontrol.menu.search.hint")
-                .withStyle(EditBox.SEARCH_HINT_STYLE));
-        search.setValue(state.query());
-        search.setResponder(state::setQuery);
-        addWidget(search);
 
         Dropdown<SoundSort> sort = Dropdown.<SoundSort>builder(Component.translatable("enhancedsoundcontrol.menu.sort"))
                 .options(List.of(SoundSort.values()), SoundMenuScreen::sortName)
                 .selected(option -> state.sort() == option)
                 .onPick(state::setSort)
                 .summary(() -> sortName(state.sort()))
-                .build(MARGIN + searchWidth + GAP, FILTER_TOP, sortWidth);
-        addWidget(sort);
-        dropdowns.add(sort);
-
+                .build(0, FILTER_TOP, 0);
         Dropdown<SoundSource> categories = Dropdown.<SoundSource>builder(
                         Component.translatable("enhancedsoundcontrol.menu.category"))
                 .options(List.of(SoundSource.values()), SoundMenuScreen::categoryName)
@@ -137,12 +120,37 @@ public class SoundMenuScreen extends AbstractScreen {
                 .clearOption(Component.translatable("enhancedsoundcontrol.menu.category.all"), state::clearCategories)
                 .summary(this::categorySummary)
                 .multiSelect()
-                .build(MARGIN + searchWidth + GAP + sortWidth + GAP, FILTER_TOP, categoryWidth);
+                .build(0, FILTER_TOP, 0);
+
+        int sortWidth = sort.preferredWidth();
+        int categoryWidth = categories.preferredWidth();
+        if (innerWidth - sortWidth - categoryWidth - 2 * GAP < MIN_SEARCH_WIDTH) {
+            int dropdownCap = (innerWidth - 2 * GAP) / 4;
+            sortWidth = Math.min(sortWidth, dropdownCap);
+            categoryWidth = Math.min(categoryWidth, dropdownCap);
+        }
+        int searchWidth = innerWidth - sortWidth - categoryWidth - 2 * GAP;
+        sort.setX(innerX + searchWidth + GAP);
+        sort.setWidth(sortWidth);
+        categories.setX(sort.getX() + sortWidth + GAP);
+        categories.setWidth(categoryWidth);
+
+        SearchField search = new SearchField(this.font, innerX, FILTER_TOP, searchWidth, FILTER_HEIGHT,
+                Component.translatable("enhancedsoundcontrol.menu.search"));
+        search.setMaxLength(SEARCH_MAX_LENGTH);
+        String hint = Text.ellipsize(this.font, Component.translatable("enhancedsoundcontrol.menu.search.hint")
+                .getString(), search.getInnerWidth());
+        search.setHint(Component.literal(hint).withStyle(EditBox.SEARCH_HINT_STYLE));
+        search.setValue(state.query());
+        search.setResponder(state::setQuery);
+        addWidget(search);
+        addWidget(sort);
+        dropdowns.add(sort);
         addWidget(categories);
         dropdowns.add(categories);
 
-        this.list = new SoundListWidget(columnWidth, listHeight, entry -> state.select(entry.id()));
-        this.list.setX(MARGIN);
+        this.list = new SoundListWidget(innerWidth, listHeight, entry -> state.select(entry.id()));
+        this.list.setX(innerX);
         this.list.setY(listTop);
         addWidget(this.list);
 
@@ -159,9 +167,17 @@ public class SoundMenuScreen extends AbstractScreen {
         if (!builtOnSkyBlock) {
             state.setScope(SoundScope.EVERYWHERE); // islands can't be picked off SkyBlock
         }
-        this.detail = new SoundDetailPanel(2 * MARGIN + columnWidth, TABS_TOP, columnWidth,
-                this.height - TABS_TOP - MARGIN, state, catalog, builtOnSkyBlock);
-        addComponent(this.detail);
+        int detailHeight = this.height - CARD_TOP - MARGIN;
+        this.detail = new SoundDetailPanel(0, 0, columnWidth, detailHeight, state, catalog, builtOnSkyBlock);
+        this.detailScroll = new ThinScrollContainer(columnWidth, detailHeight);
+        this.detailScroll.setX(2 * MARGIN + columnWidth);
+        this.detailScroll.setY(CARD_TOP);
+        this.detailScroll.addComponent(this.detail);
+        this.detail.fitHeight(detailHeight);
+        this.detailScroll.uilib$updateParentPosition(this.detailScroll.uilib$getParentX(),
+                this.detailScroll.uilib$getParentY());
+        addWidget(this.detailScroll);
+        this.detailShownFor = state.selected();
         if (detail.editingDropdown() != null) {
             dropdowns.add(detail.editingDropdown());
         }
@@ -172,7 +188,15 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     private void addHeaderButtons() {
-        int settingsX = this.width - MARGIN - SETTINGS_BUTTON_WIDTH;
+        int closeX = this.width - MARGIN - CloseButton.SIZE;
+        int settingsX = closeX - GAP - SETTINGS_BUTTON_WIDTH;
+        int buttonsLeft = settingsX - GAP - MODE_BUTTON_WIDTH;
+        int titleWidth = this.font.width(this.title);
+        this.titleX = (this.width - titleWidth) / 2;
+        if (titleX + titleWidth + GAP > buttonsLeft) {
+            titleX = MARGIN;
+        }
+        this.showsTitle = titleX + titleWidth + GAP <= buttonsLeft;
         addWidget(new ButtonWidget(settingsX, HEADER_Y, SETTINGS_BUTTON_WIDTH, BUTTON_HEIGHT,
                 Component.translatable("enhancedsoundcontrol.menu.settings"),
                 button -> Minecraft.getInstance().gui.setScreen(
@@ -185,6 +209,10 @@ public class SoundMenuScreen extends AbstractScreen {
         });
         modeButton.setTooltip(Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.mode.tooltip")));
         addWidget(modeButton);
+
+        addWidget(new CloseButton(closeX, HEADER_Y + (BUTTON_HEIGHT - CloseButton.SIZE) / 2,
+                Component.translatable("enhancedsoundcontrol.menu.close"),
+                Component.translatable("enhancedsoundcontrol.menu.close.tooltip"), this::onClose));
     }
 
     private Component modeLabel() {
@@ -195,23 +223,53 @@ public class SoundMenuScreen extends AbstractScreen {
      * Vanilla tab buttons with a vanilla {@link TabManager} deciding which is selected. The tabs have no
      * content of their own, so the manager's add/remove callbacks do nothing; selecting a tab sets the view.
      */
-    private void addViewTabs(int columnWidth, int listTop, int listHeight) {
+    private void addViewTabs(int x, int tabsWidth, int listTop, int listWidth, int listHeight) {
         TabManager tabManager = new TabManager(widget -> {
         }, widget -> {
         }, tab -> state.setView(((ViewTabButton.ViewTab) tab).view()), tab -> {
         });
-        tabManager.setTabArea(new ScreenRectangle(MARGIN, listTop, columnWidth, listHeight));
+        tabManager.setTabArea(new ScreenRectangle(x, listTop, listWidth, listHeight));
 
-        // The tabs share the row with Reset all.
-        int tabWidth = Math.min(MAX_TAB_WIDTH, (columnWidth - RESET_ALL_WIDTH - GAP) / SoundView.values().length);
-        int tabX = MARGIN;
-        for (SoundView view : SoundView.values()) {
-            ViewTabButton.ViewTab tab = new ViewTabButton.ViewTab(view, () -> viewLabel(view));
+        SoundView[] views = SoundView.values();
+        int[] widths = new int[views.length];
+        for (int i = 0; i < views.length; i++) {
+            Component widest = views[i] == SoundView.EDITED ? viewLabel(views[i], WIDEST_EDITED_COUNT)
+                    : viewLabel(views[i], 0);
+            widths[i] = this.font.width(widest) + 2 * ViewTabButton.PADDING_X;
+        }
+        capWidths(widths, tabsWidth);
+        int tabX = x;
+        for (int i = 0; i < views.length; i++) {
+            SoundView view = views[i];
+            int tabWidth = widths[i];
+            ViewTabButton.ViewTab tab = new ViewTabButton.ViewTab(view,
+                    () -> viewLabel(view, SOUND_SETTINGS.edited(state.mode()).size()));
             addWidget(new ViewTabButton(tabManager, tab, tabX, TABS_TOP, tabWidth));
             if (view == state.view()) {
                 tabManager.setCurrentTab(tab, false);
             }
             tabX += tabWidth;
+        }
+    }
+
+    /**
+     * Lowers the widest of {@code widths} to a common cap, just enough for their sum to fit {@code room}.
+     */
+    private static void capWidths(int[] widths, int room) {
+        int total = Arrays.stream(widths).sum();
+        if (total <= room) {
+            return;
+        }
+        int cap = Arrays.stream(widths).max().orElse(0);
+        while (cap > 0 && total > room) {
+            cap--;
+            total = 0;
+            for (int width : widths) {
+                total += Math.min(width, cap);
+            }
+        }
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = Math.min(widths[i], cap);
         }
     }
 
@@ -245,19 +303,7 @@ public class SoundMenuScreen extends AbstractScreen {
     private SoundRow newRow(CatalogEntry entry, @Nullable Runnable reset) {
         Identifier id = entry.id();
         return new SoundRow(entry, list.rowWidth(), () -> id.equals(state.selected()), () -> summaryOf(id),
-                () -> showsHeard() ? heardSummary(id) : "", reset);
-    }
-
-    /**
-     * Rows say when and where a sound was heard in Recent, and whenever the order depends on it.
-     */
-    private boolean showsHeard() {
-        return state.view() == SoundView.RECENT || state.sort().usesPlays();
-    }
-
-    private static String heardSummary(Identifier id) {
-        HeardSound heard = PLAY_LOG.heard(id);
-        return heard == null ? "" : PlayDescription.summarize(heard, Minecraft.getInstance().player, Util.getMillis());
+                () -> PLAY_LOG.heard(id), reset);
     }
 
     /**
@@ -274,24 +320,32 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     /**
-     * A row's summary, cached until the settings or the mode change.
+     * A row's badges, cached until the settings, the mode or being on SkyBlock (island badge) change.
      */
-    private String summaryOf(Identifier id) {
+    private List<SoundSummary.Badge> summaryOf(Identifier id) {
         SoundSettings settings = SOUND_SETTINGS.snapshot();
-        if (settings != summarySettings || state.mode() != summaryMode) {
+        boolean onSkyBlock = EnhancedSoundControl.ISLANDS.onSkyBlock();
+        if (settings != summarySettings || state.mode() != summaryMode || onSkyBlock != summaryOnSkyBlock) {
             summarySettings = settings;
             summaryMode = state.mode();
+            summaryOnSkyBlock = onSkyBlock;
             summaries.clear();
         }
-        return summaries.computeIfAbsent(id, sound -> SoundSummary.of(settings.entry(summaryMode, sound), summaryMode));
+        return summaries.computeIfAbsent(id,
+                sound -> SoundSummary.of(settings.entry(summaryMode, sound), summaryMode, summaryOnSkyBlock));
     }
 
-    private Component viewLabel(SoundView view) {
+    /**
+     * A tab's label; Edited carries the number of edited sounds in the accent colour ("Edited 4"), or no
+     * number when there are none.
+     */
+    private static Component viewLabel(SoundView view, int editedCount) {
         return switch (view) {
             case RECENT -> Component.translatable("enhancedsoundcontrol.menu.view.recent");
             case ALL -> Component.translatable("enhancedsoundcontrol.menu.view.all");
-            case EDITED -> Component.translatable("enhancedsoundcontrol.menu.view.edited",
-                    SOUND_SETTINGS.edited(state.mode()).size());
+            case EDITED -> editedCount == 0 ? Component.translatable("enhancedsoundcontrol.menu.view.edited")
+                    : Component.translatable("enhancedsoundcontrol.menu.view.edited.count",
+                    Component.literal(String.valueOf(editedCount)).withColor(Palette.rgb(Palette.ACCENT)));
         };
     }
 
@@ -384,12 +438,19 @@ public class SoundMenuScreen extends AbstractScreen {
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        fillPanel(graphics, list.getX(), list.getY(), list.getWidth(), list.getHeight());
-        fillPanel(graphics, detail.getTotalX(), detail.getTotalY(), detail.getWidth(), detail.getHeight());
+        int cardBottom = detailScroll.getBottom();
+        card(graphics, MARGIN, CARD_TOP, list.getRight() + CARD_PADDING, cardBottom);
+        card(graphics, detailScroll.getX(), detailScroll.getY(), detailScroll.getRight(), cardBottom);
+        int dividerY = TABS_TOP + ViewTabButton.HEIGHT - 1; // under the tabs; the selected one's underline covers it
+        graphics.fill(list.getX(), dividerY, list.getRight(), dividerY + 1, Palette.DIVIDER);
     }
 
-    private static void fillPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, PANEL_COLOR);
+    /**
+     * A framed card: dark fill with a faint 1px border.
+     */
+    private static void card(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom) {
+        graphics.fill(left, top, right, bottom, Palette.CARD);
+        graphics.outline(left, top, right - left, bottom - top, Palette.CARD_BORDER);
     }
 
     @Override
@@ -398,17 +459,19 @@ public class SoundMenuScreen extends AbstractScreen {
             rebuildWidgets();
         }
         refreshList(mouseX, mouseY);
-        resetAll.visible = state.view() == SoundView.EDITED && !SOUND_SETTINGS.edited(state.mode()).isEmpty();
+        fitDetail();
 
         boolean overPopup = dropdowns.stream().anyMatch(dropdown -> dropdown.isOverPopup(mouseX, mouseY));
         int shownMouseX = overPopup ? NO_MOUSE : mouseX;
         int shownMouseY = overPopup ? NO_MOUSE : mouseY;
         super.extractRenderState(graphics, shownMouseX, shownMouseY, partialTick);
 
-        graphics.centeredText(this.font, this.title, this.width / 2, TITLE_Y, TITLE_COLOR);
+        if (showsTitle) {
+            graphics.text(this.font, this.title, titleX, TITLE_Y, Palette.TEXT, true);
+        }
         if (list.isEmpty()) {
             graphics.centeredText(this.font, emptyListMessage(),
-                    list.getX() + list.getWidth() / 2, list.getY() + MARGIN, MUTED_COLOR);
+                    list.getX() + list.getWidth() / 2, list.getY() + MARGIN, Palette.TEXT_FAINT);
         }
 
         graphics.nextStratum();
@@ -427,13 +490,62 @@ public class SoundMenuScreen extends AbstractScreen {
                 }
             }
         }
+        if (closesMenu(event)) {
+            onClose();
+            return true;
+        }
         return super.keyPressed(event);
     }
 
+    /**
+     * The menu key closes the menu too, like a toggle. When the key is ordinary typing (S with no modifier,
+     * Shift or AltGr) it types into a focused text box instead.
+     */
+    private boolean closesMenu(KeyEvent event) {
+        return SoundMenu.isMenuKey(event)
+                && !(ModConfig.modifierKey.typesText() && getFocused() instanceof EditBox);
+    }
+
+    /**
+     * The detail panel grows with its content and scrolls in its card; a newly selected sound starts at
+     * the top.
+     */
+    private void fitDetail() {
+        detail.fitHeight(detailScroll.getHeight());
+        Identifier selected = state.selected();
+        if (!Objects.equals(selected, detailShownFor)) {
+            detailShownFor = selected;
+            detailScroll.setScrollAmount(0);
+        } else {
+            detailScroll.setScrollAmount(detailScroll.scrollAmount()); // clamped if the content shrank
+        }
+    }
+
+    /**
+     * An open popup takes the wheel, so the detail card doesn't scroll away under the Editing popup.
+     */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        for (Dropdown<?> dropdown : dropdowns) {
+            if (dropdown.isOverPopup(mouseX, mouseY)) {
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /**
+     * A click outside an open dropdown only closes it. A click on one goes straight to it: the Editing
+     * dropdown's popup can reach past the detail card, where the card's scroll container wouldn't pass
+     * the click on.
+     */
     @Override
     public boolean mouseClicked(@NotNull MouseButtonEvent event, boolean doubleClick) {
         for (Dropdown<?> dropdown : dropdowns) {
-            if (dropdown.isOpen() && !dropdown.isMouseOver(event.x(), event.y())) {
+            if (dropdown.isOpen()) {
+                if (dropdown.isMouseOver(event.x(), event.y())) {
+                    return dropdown.mouseClicked(event, doubleClick);
+                }
                 dropdown.close();
                 return true;
             }

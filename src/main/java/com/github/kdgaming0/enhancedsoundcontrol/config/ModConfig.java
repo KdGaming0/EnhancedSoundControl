@@ -18,17 +18,32 @@ import java.util.List;
 
 public class ModConfig extends MidnightConfig {
 
+    @Comment(centered = true)
+    public static Comment generalHeader;
+
     @Entry
     public static boolean modEnabled = true;
 
     @Entry
     public static boolean silentMode = false;
 
+    @Comment
+    public static Comment spacerPlayback;
+
+    @Comment(centered = true)
+    public static Comment playbackHeader;
+
     @Entry
     public static ListedVolumeBase listedVolumeBase = ListedVolumeBase.VANILLA_SLIDERS;
 
     @Entry
     public static boolean reRollLoopingSounds = true;
+
+    @Comment
+    public static Comment spacerSoundMenu;
+
+    @Comment(centered = true)
+    public static Comment soundMenuHeader;
 
     @Entry
     public static ModifierKey modifierKey = ModifierKey.LEFT_ALT;
@@ -71,6 +86,10 @@ public class ModConfig extends MidnightConfig {
 
         public boolean isHeld() {
             return this == NONE || InputConstants.isKeyDown(keyCode);
+        }
+
+        public boolean typesText() {
+            return this == NONE || this == LEFT_SHIFT || this == RIGHT_SHIFT || this == RIGHT_ALT;
         }
     }
 
