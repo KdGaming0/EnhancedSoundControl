@@ -2,7 +2,10 @@ package com.github.kdgaming0.enhancedsoundcontrol.finder;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
+//? if fabric {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+//?} else
+/*import net.neoforged.neoforge.client.gui.GuiLayer;*/
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -26,7 +29,10 @@ import java.util.List;
  * markers show through walls. A marker off screen or behind the camera becomes an arrow at the screen
  * edge pointing towards it. A status line at the top names the sound and the time left.
  */
+//? if fabric {
 public final class FinderHud implements HudElement {
+//?} else
+/*public final class FinderHud implements GuiLayer {*/
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "sound_finder");
 
@@ -51,6 +57,14 @@ public final class FinderHud implements HudElement {
         this.finder = finder;
     }
 
+    //? if neoforge {
+    /*@Override
+    public void render(@NonNull GuiGraphicsExtractor graphics, @NonNull DeltaTracker deltaTracker) {
+        extractRenderState(graphics, deltaTracker);
+    }
+    *///?}
+
+    //? if fabric
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, @NonNull DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();

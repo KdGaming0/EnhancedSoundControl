@@ -17,7 +17,7 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl"
+      "com.github.kdgaming0.enhancedsoundcontrol.loader.FabricEntrypoint"
     ]
   },
   "mixins": [

@@ -13,6 +13,7 @@
 - **Set volumes are a percentage of:** a new setting for what a volume you set is measured against: what your vanilla Master and category sliders give, Master only, or full volume whatever the vanilla sliders say.
 - A short chat message after you join a world shows how to open the sound menu (and, after updating, that the mod has changed). It stops once you've opened the menu.
 - Added support for Minecraft 26.3, alongside 26.1 and 26.2.
+- **NeoForge support:** the mod now also runs on NeoForge for Minecraft 26.1, 26.2 and 26.3. Everything works the same as on Fabric except the Hypixel SkyBlock island settings, which are Fabric-only.
 
 ### Improvements
 - **Island overrides on Hypixel SkyBlock are easier to use:** instead of a separate island editor, pick an island under **Editing:** in the sound's panel. The panel shows whether that island uses its own values or the Everywhere ones, and lists every island the sound has its own values on, each with its own **Remove** button.

@@ -3,6 +3,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 import com.daqem.uilib.api.widget.IWidget;
 import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
+import com.github.kdgaming0.enhancedsoundcontrol.Platform;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
@@ -234,7 +235,7 @@ public class SoundDetailPanel extends AbstractComponent {
             if (skyBlock) {
                 content = overridesY + Math.max(1, overrides(selected).size()) * OVERRIDE_ROW - 2 + PADDING;
             } else {
-                int islands = overrides(selected).size();
+                int islands = notedIslands(selected);
                 int lines = islands == 0 ? 0 : islandNoteLines(Minecraft.getInstance().font, islands,
                         contentWidth()).size();
                 content = islandNoteY + lines * LINE + PADDING;
@@ -457,6 +458,14 @@ public class SoundDetailPanel extends AbstractComponent {
         return widget.getBottom() > viewTop && widget.getY() < viewBottom;
     }
 
+    /**
+     * How many islands the off-SkyBlock note mentions: none where SkyBlock isn't supported (NeoForge), since
+     * the note says to join SkyBlock to edit them.
+     */
+    private int notedIslands(Identifier selected) {
+        return Platform.SKYBLOCK ? overrides(selected).size() : 0;
+    }
+
     private static Component islandNote(int islands) {
         return Component.translatable(islands == 1
                 ? "enhancedsoundcontrol.menu.detail.island_note.one"
@@ -468,7 +477,7 @@ public class SoundDetailPanel extends AbstractComponent {
      */
     private void extractIslandNote(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x,
                                    int textWidth) {
-        int islands = overrides(selected).size();
+        int islands = notedIslands(selected);
         if (islands == 0) {
             return;
         }

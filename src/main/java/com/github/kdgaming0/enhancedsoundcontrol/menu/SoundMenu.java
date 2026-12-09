@@ -4,8 +4,6 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import eu.midnightdust.lib.config.MidnightConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,31 +25,46 @@ import java.util.function.Supplier;
  */
 public final class SoundMenu {
 
+    /**
+     * The Controls category of the open key. Not registered here: Fabric uses {@code Category.register}, NeoForge
+     * its key mapping event; records compare by id, so both match this one.
+     */
+    public static final KeyMapping.Category CATEGORY =
+            new KeyMapping.Category(Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "main"));
+
     private static @Nullable Supplier<Screen> requested;
     private static @Nullable KeyMapping openKey;
 
     private SoundMenu() {
     }
 
-    public static void register() {
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "main"));
-        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key." + EnhancedSoundControl.MOD_ID + ".open_menu",
-                //? if >=26.3 {
-                InputConstants.Type.KEYBOARD, InputConstants.KEY_S, category));
-                //?} else
-                /*InputConstants.Type.KEYSYM, InputConstants.KEY_S, category));*/
+    /**
+     * The open key, made once; the loader entry point registers it (and its category) with the game.
+     */
+    public static KeyMapping openKey() {
+        if (openKey == null) {
+            openKey = new KeyMapping("key." + EnhancedSoundControl.MOD_ID + ".open_menu",
+                    //? if >=26.3 {
+                    InputConstants.Type.KEYBOARD, InputConstants.KEY_S, CATEGORY);
+                    //?} else
+                    /*InputConstants.Type.KEYSYM, InputConstants.KEY_S, CATEGORY);*/
+        }
+        return openKey;
+    }
 
-        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+    public static void onStartTick(Minecraft client) {
+        if (openKey != null) {
             while (openKey.consumeClick()) {
                 if (ModConfig.modifierKey.isHeld()) {
                     requestOpen();
                 }
             }
-            openIfRequested(client);
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(SoundMenu::openIfRequested);
+        }
+        openIfRequested(client);
+    }
+
+    public static void onEndTick(Minecraft client) {
+        openIfRequested(client);
     }
 
     private static void openIfRequested(Minecraft client) {

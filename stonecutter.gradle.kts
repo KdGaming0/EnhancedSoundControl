@@ -1,16 +1,18 @@
 plugins {
     id("dev.kikugie.stonecutter")
     id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
+    id("net.neoforged.moddev") version "2.0.150" apply false
 }
 
-stonecutter active "26.3"
+stonecutter active "26.3-fabric"
 
 // See https://stonecutter.kikugie.dev/wiki/config/params
 stonecutter parameters {
     swaps["mod_version"] = "\"${property("mod.version")}\";"
     swaps["minecraft"] = "\"${node.metadata.version}\";"
     constants["release"] = property("mod.id") != "template"
-    dependencies["fapi"] = node.project.property("deps.fabric_api") as String
+    // `//? if fabric` / `//? if neoforge`, from the project name (`26.3-fabric`)
+    constants.match(node.metadata.project.substringAfterLast('-'), "fabric", "neoforge")
 
     replacements.string(eval(node.metadata.version, ">=26.2")) {
         replace("mc.screen", "mc.gui.screen()")
@@ -26,7 +28,7 @@ stonecutter parameters {
     }
 }
 
-val releaseVersions = listOf("26.1", "26.2", "26.3")
+val releaseVersions = listOf("26.1", "26.2", "26.3").flatMap { listOf("$it-fabric", "$it-neoforge") }
 
 stonecutter tasks {
     order("publishMods")

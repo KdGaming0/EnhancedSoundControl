@@ -1,43 +1,28 @@
 plugins {
-    // This plugin applies the correct loom variant based on the Minecraft version
-    id("dev.kikugie.loom-back-compat")
+    id("net.neoforged.moddev")
     id("me.modmuss50.mod-publish-plugin")
 }
 
+// Projects are `<minecraft>-<loader>`; read the `["<minecraft>"]` section of stonecutter.properties.toml
+sc.properties.tags(listOf(sc.current.project.substringBeforeLast('-')))
+
 // DO NOT set group = ...!
-version = "${property("mod.version")}+${sc.current.version}"
+version = "${property("mod.version")}+${sc.current.version}-neoforge"
 base.archivesName = property("mod.id") as String
 
-val requiredJava: JavaVersion = when {
-    sc.current.parsed >= "26.1" -> JavaVersion.VERSION_25
-    else -> JavaVersion.VERSION_25
-}
+val requiredJava: JavaVersion = JavaVersion.VERSION_25
 
 // This can be used for publishing on Modrinth and Curseforge
 val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releases")
     ?.asList().orEmpty().map { it.toString() }
 
 repositories {
-    /**
-     * Restricts dependency search of the given [groups] to the [maven URL][url],
-     * improving setup speed.
-     */
-    fun strictMaven(url: String, alias: String, vararg groups: String) = exclusiveContent {
+    exclusiveContent {
         forRepository {
-            maven(url) {
-                name = alias
-            }
+            maven("https://api.modrinth.com/maven") { name = "Modrinth" }
         }
-        filter {
-            groups.forEach(::includeGroup)
-        }
+        filter { includeGroup("maven.modrinth") }
     }
-
-    strictMaven(
-        "https://api.modrinth.com/maven",
-        "Modrinth",
-        "maven.modrinth"
-    )
 
     maven {
         url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1")
@@ -50,53 +35,36 @@ repositories {
                 url = uri("https://maven.daqem.com/releases")
             }
         }
-        filter {
-            includeGroup("com.daqem.uilib")
+        filter { includeGroup("com.daqem.uilib") }
+    }
+}
+
+neoForge {
+    version = property("deps.neoforge") as String
+
+    runs {
+        register("client") {
+            client()
+            gameDirectory = rootProject.file("run") // Shares the run directory with every version and loader
+            jvmArgument("-Dmixin.debug.export=true") // Exports transformed classes for debugging
         }
     }
 
-    exclusiveContent {
-        forRepository {
-            maven {
-                url = uri("https://maven.azureaaron.net/releases")
-            }
-        }
-        filter {
-            includeGroup("net.azureaaron")
+    mods {
+        register(property("mod.id") as String) {
+            sourceSet(sourceSets.main.get())
         }
     }
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:${sc.current.version}")
-    implementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
-    implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-    implementation("com.daqem.uilib:uilib-fabric:${property("deps.uilib_version")}")
+    implementation("com.daqem.uilib:uilib-neoforge:${property("deps.uilib_version")}")
 
-    implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
-    include("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}")
+    // Embedded, like `include` on Fabric
+    implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-neoforge")
+    jarJar("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-neoforge")
 
-    implementation("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
-    include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
-
-    implementation("org.msgpack:msgpack-core:0.9.12")
-
-    modRuntimeOnly("maven.modrinth:resourcepackcached:${property("deps.rpc_version")}")
-    modRuntimeOnly("me.djtheredstoner:DevAuth-fabric:1.2.2")
-    modRuntimeOnly("maven.modrinth:modmenu:${property("deps.modmenu_version")}")
-}
-
-loom {
-    fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json") // Useful for interface injection
-
-    decompilerOptions.named("vineflower") {
-        options.put("mark-corresponding-synthetics", "1") // Adds names to lambdas - useful for mixins
-    }
-
-    runConfigs.all {
-        vmArgs("-Dmixin.debug.export=true") // Exports transformed classes for debugging
-        runDir = "../../run" // Shares the run directory between versions
-    }
+    runtimeOnly("me.djtheredstoner:DevAuth-neoforge:1.2.2")
 }
 
 java {
@@ -122,12 +90,13 @@ tasks {
             register("id", "mod.id")
             register("name", "mod.name")
             register("version", "mod.version")
-            register("minecraft", "mod.mc_compat")
-            register("loader_version", "deps.fabric_loader")
+            register("minecraft", "mod.mc_range")
+            register("neoforge", "deps.neoforge")
             register("uilib", "deps.uilib_version")
         }
 
-        filesMatching("fabric.mod.json") { expand(props) }
+        filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
+        exclude("fabric.mod.json")
 
         val mixinJava = "JAVA_${requiredJava.majorVersion}"
         filesMatching("*.mixins.json") { expand("java" to mixinJava) }
@@ -137,8 +106,7 @@ tasks {
     register<Copy>("buildAndCollect") {
         group = "build"
 
-        // loomx.mod(Sources)Jar returns the jar task for the applied loom variant
-        from(loomx.modJar.map { it.archiveFile }, loomx.modSourcesJar.map { it.archiveFile })
+        from(jar.map { it.archiveFile }, named<Jar>("sourcesJar").map { it.archiveFile })
         into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
         dependsOn("build")
     }
@@ -155,14 +123,14 @@ if (sc.current.version in compatibleVersions) {
         ?: "No changelog provided."
 
     publishMods {
-        file.set(loomx.modJar.flatMap { it.archiveFile })
-        additionalFiles.from(loomx.modSourcesJar.flatMap { it.archiveFile })
+        file.set(tasks.jar.flatMap { it.archiveFile })
+        additionalFiles.from(tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile })
 
-        displayName.set("${property("mod.name")} v${property("mod.version")} for mc${sc.current.version}")
-        version.set("v${property("mod.version")}-mc${sc.current.version}")
+        displayName.set("${property("mod.name")} v${property("mod.version")} for mc${sc.current.version} (NeoForge)")
+        version.set("v${property("mod.version")}-mc${sc.current.version}-neoforge")
         changelog.set(publishChangelog)
         type.set(BETA)
-        modLoaders.add("fabric")
+        modLoaders.add("neoforge")
 
         dryRun.set(providers.environmentVariable("MODRINTH_TOKEN").getOrNull() == null)
 
@@ -172,9 +140,7 @@ if (sc.current.version in compatibleVersions) {
                 projectId.set(modrinthId)
                 accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
-                requires { slug = "P7dR8mSH" } // Fabric API
                 requires { slug = "AOEDs9Al" } // UI Lib
-                optional { slug = "mOgUt4GM" } // ModMenu
                 embeds   { slug = "codAaoxh" } // MidnightLib
             }
         }
@@ -186,9 +152,7 @@ if (sc.current.version in compatibleVersions) {
                 accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
                 client.set(true)
-                requires { slug = "fabric-api" } // Fabric API
                 requires { slug = "ui" } // UI Lib
-                optional { slug = "modmenu" } // ModMenu
                 embeds   { slug = "midnightlib" } // MidnightLib
             }
         }

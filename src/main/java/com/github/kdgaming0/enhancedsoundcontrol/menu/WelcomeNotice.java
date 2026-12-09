@@ -4,8 +4,6 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig.Notice;
 import eu.midnightdust.lib.config.MidnightConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
@@ -33,16 +31,16 @@ public final class WelcomeNotice {
     private WelcomeNotice() {
     }
 
-    public static void register(boolean configExisted) {
+    public static void init(boolean configExisted) {
         if (ModConfig.notice == Notice.UNDECIDED) {
             ModConfig.notice = configExisted ? Notice.UPDATE : Notice.WELCOME;
             MidnightConfig.write(EnhancedSoundControl.MOD_ID);
         }
-        ClientTickEvents.END_CLIENT_TICK.register(WelcomeNotice::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            calmTicks = 0;
-            postedThisConnection = false;
-        });
+    }
+
+    public static void onDisconnect() {
+        calmTicks = 0;
+        postedThisConnection = false;
     }
 
     public static void menuOpened() {
@@ -52,7 +50,7 @@ public final class WelcomeNotice {
         }
     }
 
-    private static void tick(Minecraft client) {
+    public static void tick(Minecraft client) {
         if (ModConfig.notice == Notice.DONE || postedThisConnection) {
             return;
         }

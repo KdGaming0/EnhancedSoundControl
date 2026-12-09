@@ -1,0 +1,44 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/KdGaming0/EnhancedSoundControl/issues"
+
+[[mods]]
+modId = "${id}"
+version = "${version}"
+displayName = "${name}"
+authors = "Kd_Gaming1"
+description = "Per-sound volume (0-200%), play frequency and mute control, editable live from an in-game menu."
+iconFile = "assets/enhancedsoundcontrol/icon.png"
+displayURL = "https://modrinth.com/mod/enhanced-sound-control"
+
+[[mixins]]
+config = "enhancedsoundcontrol.mixins.json"
+
+[[dependencies.${id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge},)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${id}]]
+modId = "uilib"
+type = "required"
+versionRange = "[${uilib},)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${id}]]
+modId = "midnightlib"
+type = "required"
+versionRange = "[1.10.0,)"
+ordering = "NONE"
+side = "CLIENT"
