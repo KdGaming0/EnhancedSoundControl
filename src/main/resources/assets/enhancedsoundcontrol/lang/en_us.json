@@ -173,5 +173,11 @@
   "enhancedsoundcontrol.island.dungeon": "Catacombs",
   "enhancedsoundcontrol.island.kuudra": "Kuudra",
   "enhancedsoundcontrol.island.rift": "The Rift",
-  "enhancedsoundcontrol.island.dark_auction": "Dark Auction"
+  "enhancedsoundcontrol.island.dark_auction": "Dark Auction",
+  "enhancedsoundcontrol.shortcut": "%s + %s",
+  "enhancedsoundcontrol.notice.open": "Click to open the sound menu",
+  "enhancedsoundcontrol.notice.welcome.title": "Thanks for installing Enhanced Sound Control",
+  "enhancedsoundcontrol.notice.welcome.text": "Press %s or type %s to open the sound menu. There you can change the volume of any sound, make it play less often or mute it. Sounds you've just heard are listed under Recent, and on Hypixel SkyBlock a sound can have its own settings on each island.",
+  "enhancedsoundcontrol.notice.update.title": "Enhanced Sound Control has been updated",
+  "enhancedsoundcontrol.notice.update.text": "The sound menu has been rebuilt and now opens with %s (or type %s). Your existing sound settings have been migrated."
 }

@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,6 +64,19 @@ public final class SoundMenu {
      */
     public static boolean isMenuKey(KeyEvent event) {
         return openKey != null && openKey.matches(event) && ModConfig.modifierKey.isHeld();
+    }
+
+    /**
+     * The menu's key as the player presses it, e.g. "Left Alt + S", following Controls and the modifier setting.
+     */
+    public static Component shortcut() {
+        Component key = openKey != null ? openKey.getTranslatedKeyMessage() : Component.literal("S");
+        if (ModConfig.modifierKey == ModConfig.ModifierKey.NONE) {
+            return key;
+        }
+        return Component.translatable("enhancedsoundcontrol.shortcut",
+                Component.translatable("enhancedsoundcontrol.midnightconfig.enum.ModifierKey." + ModConfig.modifierKey.name()),
+                key);
     }
 
     public static void requestOpen() {

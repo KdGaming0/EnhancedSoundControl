@@ -54,6 +54,21 @@ public class ModConfig extends MidnightConfig {
     @Entry(min = 10, max = 50, isSlider = true)
     public static int recentListSize = 20;
 
+    @Hidden
+    @Entry
+    public static Notice notice = Notice.UNDECIDED;
+
+    @Hidden
+    @Entry
+    public static int noticeShown = 0;
+
+    public enum Notice {
+        UNDECIDED,
+        WELCOME,
+        UPDATE,
+        DONE
+    }
+
     public enum ListedVolumeBase {
         /**
          * 50% is half of what the vanilla Master and category sliders give.

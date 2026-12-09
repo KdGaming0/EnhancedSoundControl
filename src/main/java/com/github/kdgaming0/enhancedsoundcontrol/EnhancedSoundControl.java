@@ -9,6 +9,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.island.IslandTracker;
 import com.github.kdgaming0.enhancedsoundcontrol.island.VisitedIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundControlCommand;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenu;
+import com.github.kdgaming0.enhancedsoundcontrol.menu.WelcomeNotice;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPlayback;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettingsStore;
 import eu.midnightdust.lib.config.MidnightConfig;
@@ -22,6 +23,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.nio.file.Files;
 
 public class EnhancedSoundControl implements ClientModInitializer {
 
@@ -37,7 +40,9 @@ public class EnhancedSoundControl implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        boolean configExisted = Files.exists(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
         MidnightConfig.register(EnhancedSoundControl.MOD_ID, ModConfig.class);
+        WelcomeNotice.register(configExisted);
         SOUND_SETTINGS.load();
         VISITED_ISLANDS.load();
         ISLANDS.register();

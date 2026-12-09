@@ -617,6 +617,7 @@ public class SoundMenuScreen extends AbstractScreen {
     public void added() {
         super.added();
         Minecraft.getInstance().getSoundManager().resume();
+        WelcomeNotice.menuOpened();
     }
 
     /**
