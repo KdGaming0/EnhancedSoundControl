@@ -36,7 +36,7 @@ The shared `run/` directory (game instance, options, worlds) is intentionally sh
 
 ## Architecture
 
-**This is the `rewrite` branch**, written fresh for **26.3 only** (backports to 26.1/26.2 come later; a full `./gradlew build` currently fails at 26.1 on the screen API, so check with `./gradlew :26.3:build`). The old implementation is on `main` but is not a model for this code. The sound menu was built from the 18-step "Sound menu plan"; `IMPLEMENTATION_LOG.md` has a per-step entry with the reasoning.
+**This is the `rewrite` branch**, written fresh for 26.3 and backported to 26.1/26.2 with Stonecutter conditions (`//? if >=26.2` / `>=26.3`) and the screen replacements; write new code against 26.3 and check every version with a full `./gradlew build`. The old implementation is on `main` but is not a model for this code. The sound menu was built from the 18-step "Sound menu plan"; `IMPLEMENTATION_LOG.md` has a per-step entry with the reasoning.
 
 Entry point `EnhancedSoundControl` creates the long-lived singletons as `public static final` fields and wires their events: `SOUND_SETTINGS` (store), `PLAY_LOG`, `SOUND_FINDER`, `VISITED_ISLANDS`, `ISLANDS`. Everything runs on the client thread except `GainLimit` (sound thread).
 

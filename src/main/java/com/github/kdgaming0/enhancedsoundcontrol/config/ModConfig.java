@@ -103,7 +103,10 @@ public class ModConfig extends MidnightConfig {
         }
 
         public boolean isHeld() {
+            //? if >=26.3 {
             return this == NONE || InputConstants.isKeyDown(keyCode);
+            //?} else
+            /*return this == NONE || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);*/
         }
 
         public boolean typesText() {

@@ -12,7 +12,7 @@
 - **Hide subtitles of muted sounds:** a new setting (off by default) that stops subtitles from showing sounds you've muted, or plays that Frequency skipped. Other mods still notice these sounds.
 - **Set volumes are a percentage of:** a new setting for what a volume you set is measured against: what your vanilla Master and category sliders give, Master only, or full volume whatever the vanilla sliders say.
 - A short chat message after you join a world shows how to open the sound menu (and, after updating, that the mod has changed). It stops once you've opened the menu.
-- Added support for Minecraft 26.3.
+- Added support for Minecraft 26.3, alongside 26.1 and 26.2.
 
 ### Improvements
 - **Island overrides on Hypixel SkyBlock are easier to use:** instead of a separate island editor, pick an island under **Editing:** in the sound's panel. The panel shows whether that island uses its own values or the Everywhere ones, and lists every island the sound has its own values on, each with its own **Remove** button.

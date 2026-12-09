@@ -17,6 +17,10 @@ stonecutter parameters {
         replace("mc.setScreen(", "mc.gui.setScreen(")
         replace("Minecraft.getInstance().screen", "Minecraft.getInstance().gui.screen()")
         replace("Minecraft.getInstance().setScreen(", "Minecraft.getInstance().gui.setScreen(")
+        replace("minecraft.screen", "minecraft.gui.screen()")
+        replace("minecraft.setScreen(", "minecraft.gui.setScreen(")
+        replace("client.screen", "client.gui.screen()")
+        replace("client.setScreen(", "client.gui.setScreen(")
         // 26.2 split the HUD out of Gui: mc.gui is the screen manager, mc.gui.hud the HUD.
         replace("mc.gui.getChat()", "mc.gui.hud.getChat()")
     }

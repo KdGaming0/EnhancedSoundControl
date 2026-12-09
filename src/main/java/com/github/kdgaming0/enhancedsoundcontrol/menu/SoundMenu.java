@@ -38,7 +38,10 @@ public final class SoundMenu {
                 Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "main"));
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key." + EnhancedSoundControl.MOD_ID + ".open_menu",
+                //? if >=26.3 {
                 InputConstants.Type.KEYBOARD, InputConstants.KEY_S, category));
+                //?} else
+                /*InputConstants.Type.KEYSYM, InputConstants.KEY_S, category));*/
 
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {

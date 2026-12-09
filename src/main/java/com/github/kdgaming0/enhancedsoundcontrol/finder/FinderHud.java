@@ -61,7 +61,10 @@ public final class FinderHud implements HudElement {
         }
 
         Font font = minecraft.font;
+        //? if >=26.2 {
         Camera camera = minecraft.gameRenderer.mainCamera();
+        //?} else
+        /*Camera camera = minecraft.gameRenderer.getMainCamera();*/
         List<SoundFinder.Marker> markers = finder.markers(now);
         for (int i = markers.size() - 1; i >= 0; i--) {
             SoundFinder.Marker marker = markers.get(i);

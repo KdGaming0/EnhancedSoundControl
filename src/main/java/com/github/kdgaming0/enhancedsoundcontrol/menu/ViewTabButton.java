@@ -7,7 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
+//? if >=26.2 {
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
+//?} else
+/*import net.minecraft.client.gui.components.TabButton;*/
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -22,7 +25,10 @@ import java.util.function.Supplier;
  * drawing is replaced. Vanilla tab buttons are selected by their tab bar when they take focus; these stand
  * alone in the list column, so they select on click or Enter.
  */
+//? if >=26.2 {
 public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
+//?} else
+/*public class ViewTabButton extends TabButton implements IWidget {*/
 
     public static final int HEIGHT = 16;
     /**
@@ -44,7 +50,7 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+    public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                             float partialTick) {
         setMessage(viewTab.getTabTitle()); // the Edited count changes while the menu is open
         Font font = Minecraft.getInstance().font;
