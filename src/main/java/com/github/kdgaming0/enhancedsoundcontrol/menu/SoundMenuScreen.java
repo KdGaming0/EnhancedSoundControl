@@ -302,7 +302,7 @@ public class SoundMenuScreen extends AbstractScreen {
         return PLAY_LOG.heardSounds().stream()
                 .map(heard -> {
                     CatalogEntry known = catalog.entryFor(heard.id());
-                    return newRow(new CatalogEntry(known.id(), known.name(), heard.categories()), null);
+                    return newRow(new CatalogEntry(known.id(), known.name(), heard.categories(), known.plainName()), null);
                 })
                 .toList();
     }

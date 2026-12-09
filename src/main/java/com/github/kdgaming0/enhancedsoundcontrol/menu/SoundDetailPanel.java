@@ -100,6 +100,9 @@ public class SoundDetailPanel extends AbstractComponent {
     private int islandNoteY = -1;
     private final List<ButtonWidget> removeButtons = new ArrayList<>();
     private List<String> shownOverrides = List.of();
+    private int noteIslands = -1;
+    private int noteWidth = -1;
+    private List<FormattedCharSequence> noteLines = List.of();
     private List<SoundScope> scopeOptions = List.of(SoundScope.EVERYWHERE);
     private final FlashTooltipButton copyButton;
     private final ButtonWidget showButton;
@@ -232,12 +235,27 @@ public class SoundDetailPanel extends AbstractComponent {
                 content = overridesY + Math.max(1, overrides(selected).size()) * OVERRIDE_ROW - 2 + PADDING;
             } else {
                 int islands = overrides(selected).size();
-                int lines = islands == 0 ? 0 : Minecraft.getInstance().font
-                        .split(islandNote(islands), contentWidth()).size();
+                int lines = islands == 0 ? 0 : islandNoteLines(Minecraft.getInstance().font, islands,
+                        contentWidth()).size();
                 content = islandNoteY + lines * LINE + PADDING;
             }
         }
-        setHeight(Math.max(viewHeight, content));
+        int height = Math.max(viewHeight, content);
+        if (height != getHeight()) { // setHeight moves every child, so only when it changes
+            setHeight(height);
+        }
+    }
+
+    /**
+     * The island note wrapped to {@code width}, kept while the island count and width stay the same.
+     */
+    private List<FormattedCharSequence> islandNoteLines(Font font, int islands, int width) {
+        if (islands != noteIslands || width != noteWidth) {
+            noteIslands = islands;
+            noteWidth = width;
+            noteLines = font.split(islandNote(islands), width);
+        }
+        return noteLines;
     }
 
     private int contentWidth() {
@@ -398,7 +416,7 @@ public class SoundDetailPanel extends AbstractComponent {
         }
 
         CatalogEntry entry = catalog.entryFor(selected);
-        String name = entry.name().getString();
+        String name = entry.plainName();
         int nameHeight = NAME_SCALE * font.lineHeight;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
@@ -454,9 +472,8 @@ public class SoundDetailPanel extends AbstractComponent {
         if (islands == 0) {
             return;
         }
-        Component note = islandNote(islands);
         int y = getTotalY() + islandNoteY;
-        for (FormattedCharSequence line : font.split(note, textWidth)) {
+        for (FormattedCharSequence line : islandNoteLines(font, islands, textWidth)) {
             graphics.text(font, line, x, y, Palette.TEXT_MUTED, false);
             y += LINE;
         }

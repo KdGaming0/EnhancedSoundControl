@@ -3,6 +3,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.ThinScrollContainer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,6 +13,11 @@ import java.util.function.Consumer;
 
 /**
  * The scrolling list of {@link SoundRow}s. Clicking a row reports its sound through {@code onSelect}.
+ *
+ * <p>Rows all have the same height, so only the rows in view are positioned and drawn each frame, and the
+ * content height is a multiplication. (UILib's container positions and draws every row each frame and sums
+ * their heights through streams several times per frame: with every sound listed that was a third of the
+ * frame.) A row that leaves the view hides its reset button, so it can't be clicked where it last was.
  */
 public class SoundListWidget extends ThinScrollContainer {
 
@@ -19,6 +25,11 @@ public class SoundListWidget extends ThinScrollContainer {
 
     private final Consumer<CatalogEntry> onSelect;
     private List<SoundRow> rows = List.of();
+    /**
+     * The rows drawn last frame: {@code [shownFirst, shownEnd)}.
+     */
+    private int shownFirst;
+    private int shownEnd;
 
     public SoundListWidget(int width, int height, Consumer<CatalogEntry> onSelect) {
         super(width, height);
@@ -44,6 +55,40 @@ public class SoundListWidget extends ThinScrollContainer {
         clearComponents();
         addComponents(rows);
         uilib$updateParentPosition(uilib$getParentX(), uilib$getParentY());
+        for (SoundRow row : rows) {
+            row.leaveView(); // until drawn, so none can be clicked at its unset position
+        }
+        shownFirst = 0;
+        shownEnd = 0;
+    }
+
+    @Override
+    protected int contentHeight() {
+        return rows.size() * SoundRow.HEIGHT;
+    }
+
+    @Override
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+                                            float partialTick) {
+        graphics.nextStratum();
+        graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
+        int scroll = (int) scrollAmount();
+        int first = Math.min(rows.size(), Math.max(0, scroll / SoundRow.HEIGHT));
+        int end = Math.min(rows.size(), (scroll + height) / SoundRow.HEIGHT + 1);
+        for (int i = shownFirst; i < Math.min(shownEnd, rows.size()); i++) {
+            if (i < first || i >= end) {
+                rows.get(i).leaveView();
+            }
+        }
+        for (int i = first; i < end; i++) {
+            SoundRow row = rows.get(i);
+            row.setY(i * SoundRow.HEIGHT - scroll);
+            row.extractRenderStateBase(graphics, mouseX, mouseY, partialTick, width, height);
+        }
+        shownFirst = first;
+        shownEnd = end;
+        graphics.disableScissor();
+        extractScrollbar(graphics, mouseX, mouseY);
     }
 
     @Override

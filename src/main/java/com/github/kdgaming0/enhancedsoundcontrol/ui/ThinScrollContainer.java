@@ -13,6 +13,10 @@ import org.jetbrains.annotations.Nullable;
  * by stays the full {@link #SCROLLBAR_WIDTH}. Clicks outside its bounds are ignored, so a widget scrolled
  * out of view can't be clicked where it would be. Focusing the child that already has focus does nothing
  * (see {@link #setFocused(GuiEventListener)}).
+ *
+ * <p>Its content starts a new GUI stratum: vanilla checks each new element against every earlier element of
+ * the same stratum for overlap, so one big stratum for the whole screen costs time that grows with the
+ * square of what's drawn. Later strata draw on top, which is the order things are drawn in anyway.
  */
 public class ThinScrollContainer extends ScrollContainerWidget {
 
@@ -22,6 +26,13 @@ public class ThinScrollContainer extends ScrollContainerWidget {
 
     public ThinScrollContainer(int width, int height) {
         super(width, height, 0);
+    }
+
+    @Override
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+                                            float partialTick) {
+        graphics.nextStratum();
+        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

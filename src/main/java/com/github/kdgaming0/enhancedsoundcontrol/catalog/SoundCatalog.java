@@ -23,7 +23,7 @@ public final class SoundCatalog {
      * The list order: by name (ignoring case), then id.
      */
     public static final Comparator<CatalogEntry> ORDER =
-            Comparator.comparing((CatalogEntry entry) -> entry.name().getString(), String.CASE_INSENSITIVE_ORDER)
+            Comparator.comparing(CatalogEntry::plainName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(CatalogEntry::id);
 
     private final List<CatalogEntry> entries;
