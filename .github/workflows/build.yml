@@ -1,0 +1,58 @@
+name: Build
+
+# Builds every Minecraft version and loader, and uploads each mod jar as its own artifact
+# (Actions → a run → Artifacts) so it can be downloaded and tested without a release.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - 26.1-fabric
+          - 26.1-neoforge
+          - 26.2-fabric
+          - 26.2-neoforge
+          - 26.3-fabric
+          - 26.3-neoforge
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gradle itself and the mod both need Java 25 (gradle/gradle-daemon-jvm.properties).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: ./gradlew ":${{ matrix.project }}:build"
+
+      - name: Find the jar name
+        id: jar
+        run: |
+          jar=$(ls versions/${{ matrix.project }}/build/libs/*.jar | grep -v -- '-sources\.jar$')
+          echo "name=$(basename "$jar" .jar)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.jar.outputs.name }}
+          path: |
+            versions/${{ matrix.project }}/build/libs/*.jar
+            !versions/${{ matrix.project }}/build/libs/*-sources.jar
+          if-no-files-found: error
