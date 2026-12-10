@@ -10,7 +10,7 @@
 - **See where a sound came from:** every sound you've heard shows how many times it played, how long ago, how far away and in which direction, and what it was near, for example a mob, a block, or you and the item you were holding.
 - **Show in world:** select a sound you've heard and press **Show in world** to see where it plays for the next 30 seconds. Markers show through walls, and an arrow at the edge of the screen points to sounds behind you.
 - **Hide subtitles of muted sounds:** a new setting (off by default) that stops subtitles from showing sounds you've muted, or plays that Frequency skipped. Other mods still notice these sounds.
-- **Set volumes are a percentage of:** a new setting for what a volume you set is measured against: what your vanilla Master and category sliders give, Master only, or full volume whatever the vanilla sliders say.
+- **Vanilla sliders affecting edited sounds:** a new setting for which of the vanilla volume sliders still affect sounds you've set a volume for: Master and the category sliders, Master only, or none.
 - A short chat message after you join a world shows how to open the sound menu (and, after updating, that the mod has changed). It stops once you've opened the menu.
 - Added support for Minecraft 26.3, alongside 26.1 and 26.2.
 - **NeoForge support:** the mod now also runs on NeoForge for Minecraft 26.1, 26.2 and 26.3. Everything works the same as on Fabric except the Hypixel SkyBlock island settings, which are Fabric-only.
@@ -20,13 +20,14 @@
   - The island list now shows only islands you've visited or already set values for, instead of every island.
   - On SkyBlock, a sound's badges show the volume that plays on the island you're on.
   - Outside SkyBlock, the panel notes when a sound has island values, so you know they're there.
-- **Normal and Silent mode** are now a two-sided switch in the menu's header that switches with one click, and Silent mode shows a red note beside the title. In Silent mode, you let a sound through by raising its volume, and the Edited tab lists the sounds you've let through.
+- **Normal and Silent mode** are now a two-sided switch in the menu's header that switches with one click, and Silent mode shows a red note beside the title. In Silent mode, you let a sound through by raising its volume, and the Edited tab lists the sounds you've let through. In the settings, **Silent mode** is now **Sound mode**, a choice between Normal and Silent; if you had Silent mode on, it stays on.
 - **New shortcut:** the sound menu now opens with **Left Alt + S**, so S and other keys stay free for other mods. The **Sound menu modifier key** setting picks Alt, Shift, Control or no modifier, and the key itself can be changed in Controls. Pressing the shortcut again closes the menu.
 - Changes in the sound menu now apply right away to sounds that are already playing, like music and jukebox records. Switching modes, turning the mod off or moving to another island does too.
 - **Frequency works on continuous sounds** like a riding minecart. Moving the slider affects sounds that are already playing, both up and down.
-- **Re-roll looping sounds** now decides again each time a continuous sound starts up, for example each time a minecart starts moving. It's on by default for new installs.
+- **New Frequency chance on restart** (previously "Re-roll looping sounds") now gives a continuous sound a new chance to play each time it starts up, for example each time a minecart starts moving. It's on by default for new installs.
 - The Recent list now always updates live, but holds still while your mouse is over it, so the sound you want to click stays put.
 - Resetting a sound from the Edited list now resets its island settings too, and asks first when it has any.
+- Clearer names and descriptions for the volume and Frequency settings.
 - **Open Sound Menu** button at the top of the mod's settings menu, and `/soundcontrol config` opens the settings menu.
 
 ### Bug Fixes

@@ -100,6 +100,12 @@ loom {
         vmArgs("-Dmixin.debug.export=true") // Exports transformed classes for debugging
         runDir = "../../run" // Shares the run directory between versions
     }
+
+    runConfigs.named("client") {
+        ideConfigGenerated(true) // Loom only does this for the root project
+        configName = "${project.name} - Client" // "26.3-fabric - Client", like ModDevGradle's
+        appendProjectPathToDisplayName = false
+    }
 }
 
 java {

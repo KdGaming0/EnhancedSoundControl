@@ -4,6 +4,8 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenu;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenuScreen;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import eu.midnightdust.lib.config.EntryInfo;
 import eu.midnightdust.lib.config.MidnightConfig;
@@ -14,6 +16,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 public class ModConfig extends MidnightConfig {
@@ -25,7 +31,7 @@ public class ModConfig extends MidnightConfig {
     public static boolean modEnabled = true;
 
     @Entry
-    public static boolean silentMode = false;
+    public static SoundMode soundMode = SoundMode.NORMAL;
 
     @Comment
     public static Comment spacerPlayback;
@@ -141,12 +147,33 @@ public class ModConfig extends MidnightConfig {
         }
     }
 
+    /**
+     * Loads {@code file}, turning on Silent mode if it is a pre-1.0 config with {@code "silentMode": true}. 1.0 saves
+     * {@link #soundMode} instead, so the old key is ignored on load and gone after the first save.
+     */
+    public static void register(Path file) {
+        boolean preReleaseSilent = preReleaseSilentMode(file);
+        MidnightConfig.register(EnhancedSoundControl.MOD_ID, ModConfig.class);
+        if (preReleaseSilent) {
+            setActiveMode(SoundMode.SILENT);
+        }
+    }
+
+    private static boolean preReleaseSilentMode(Path file) {
+        try (Reader reader = Files.newBufferedReader(file)) {
+            JsonElement silentMode = JsonParser.parseReader(reader).getAsJsonObject().get("silentMode");
+            return silentMode != null && silentMode.getAsBoolean();
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     public static SoundMode activeMode() {
-        return silentMode ? SoundMode.SILENT : SoundMode.NORMAL;
+        return soundMode;
     }
 
     public static void setActiveMode(SoundMode mode) {
-        silentMode = mode == SoundMode.SILENT;
+        soundMode = mode;
         MidnightConfig.write(EnhancedSoundControl.MOD_ID);
     }
 }

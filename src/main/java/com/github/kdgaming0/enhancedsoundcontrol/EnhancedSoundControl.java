@@ -10,12 +10,12 @@ import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenu;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.WelcomeNotice;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPlayback;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettingsStore;
-import eu.midnightdust.lib.config.MidnightConfig;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * The mod's shared core: the long-lived singletons, and what happens on each client event. The loader entry
@@ -43,8 +43,9 @@ public final class EnhancedSoundControl {
      * Loads the config and saved settings. Called once from the entry point, before any event fires.
      */
     public static void init() {
-        boolean configExisted = Files.exists(Platform.configDir().resolve(MOD_ID + ".json"));
-        MidnightConfig.register(MOD_ID, ModConfig.class);
+        Path configFile = Platform.configDir().resolve(MOD_ID + ".json");
+        boolean configExisted = Files.exists(configFile);
+        ModConfig.register(configFile);
         WelcomeNotice.init(configExisted);
         SOUND_SETTINGS.load();
         VISITED_ISLANDS.load();
