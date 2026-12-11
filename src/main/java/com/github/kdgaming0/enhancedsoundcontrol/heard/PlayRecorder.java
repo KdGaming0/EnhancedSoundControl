@@ -9,14 +9,20 @@ import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Records every sound the game starts into a {@link PlayLog}, with where it played and what was there.
@@ -27,9 +33,16 @@ import org.jetbrains.annotations.Nullable;
 public final class PlayRecorder implements SoundEventListener {
 
     private static final double NEAR_ENTITY_RANGE = 2.0;
+    private static final double NEAR_ENTITY_RANGE_SQR = NEAR_ENTITY_RANGE * NEAR_ENTITY_RANGE;
     private static final double AT_PLAYER_RANGE = 0.25;
 
+    private static final PlayContext AT_PLAYER_EMPTY_HAND = new PlayContext(null, null, true, null);
+    private static final EntityTypeTest<Entity, Entity> ANY_ENTITY = EntityTypeTest.forClass(Entity.class);
+    private static final Predicate<Entity> ALIVE = Entity::isAlive;
+
     private final PlayLog log;
+    private final BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
+    private final List<Entity> entityScratch = new ArrayList<>();
 
     public PlayRecorder(PlayLog log) {
         this.log = log;
@@ -50,34 +63,63 @@ public final class PlayRecorder implements SoundEventListener {
                 Util.getMillis(), context));
     }
 
-    private static PlayContext contextAt(ClientLevel level, @Nullable LocalPlayer player, Vec3 position) {
-        boolean atPlayer = player != null
-                && player.getBoundingBox().inflate(AT_PLAYER_RANGE).contains(position);
-        Component heldItem = null;
-        if (atPlayer) {
-            ItemStack held = player.getMainHandItem();
-            heldItem = held.isEmpty() ? null : held.getHoverName();
+    private PlayContext contextAt(ClientLevel level, @Nullable LocalPlayer player, Vec3 position) {
+        double x = position.x;
+        double y = position.y;
+        double z = position.z;
+
+        if (player != null) {
+            AABB box = player.getBoundingBox();
+            if (x >= box.minX - AT_PLAYER_RANGE && x < box.maxX + AT_PLAYER_RANGE
+                    && y >= box.minY - AT_PLAYER_RANGE && y < box.maxY + AT_PLAYER_RANGE
+                    && z >= box.minZ - AT_PLAYER_RANGE && z < box.maxZ + AT_PLAYER_RANGE) {
+                ItemStack held = player.getMainHandItem();
+                if (held.isEmpty()) {
+                    return AT_PLAYER_EMPTY_HAND;
+                }
+                return new PlayContext(null, null, true, held.getHoverName());
+            }
         }
+
         Entity near = nearestEntity(level, player, position);
-        BlockState block = level.getBlockState(BlockPos.containing(position));
-        return new PlayContext(near != null ? near.getName() : null,
-                block.isAir() ? null : block.getBlock().getName(), atPlayer, heldItem);
+        if (near != null) {
+            return new PlayContext(near.getName(), null, false, null);
+        }
+
+        blockPos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        BlockState block = level.getBlockState(blockPos);
+        if (block.isAir()) {
+            return PlayContext.NONE;
+        }
+        return new PlayContext(null, block.getBlock().getName(), false, null);
     }
 
     /**
      * The closest entity, other than the player, whose bounding box is within range of the sound.
      */
-    private static @Nullable Entity nearestEntity(ClientLevel level, @Nullable Entity player, Vec3 position) {
-        AABB search = AABB.ofSize(position, 2 * NEAR_ENTITY_RANGE, 2 * NEAR_ENTITY_RANGE, 2 * NEAR_ENTITY_RANGE);
+    private @Nullable Entity nearestEntity(ClientLevel level, @Nullable Entity player, Vec3 position) {
+        if (level.getEntityCount() <= (player != null ? 1 : 0)) {
+            return null;
+        }
+        AABB search = new AABB(
+                position.x - NEAR_ENTITY_RANGE, position.y - NEAR_ENTITY_RANGE, position.z - NEAR_ENTITY_RANGE,
+                position.x + NEAR_ENTITY_RANGE, position.y + NEAR_ENTITY_RANGE, position.z + NEAR_ENTITY_RANGE);
+        entityScratch.clear();
+        level.getEntities(ANY_ENTITY, search, ALIVE, entityScratch);
         Entity nearest = null;
-        double nearestDistance = NEAR_ENTITY_RANGE * NEAR_ENTITY_RANGE;
-        for (Entity entity : level.getEntities(player, search, Entity::isAlive)) {
+        double nearestDistance = NEAR_ENTITY_RANGE_SQR;
+        for (int i = 0, size = entityScratch.size(); i < size; i++) {
+            Entity entity = entityScratch.get(i);
+            if (entity == player) {
+                continue;
+            }
             double distance = entity.getBoundingBox().distanceToSqr(position);
             if (distance <= nearestDistance) {
                 nearest = entity;
                 nearestDistance = distance;
             }
         }
+        entityScratch.clear();
         return nearest;
     }
 }

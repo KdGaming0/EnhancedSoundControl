@@ -59,6 +59,7 @@ public class SoundMenuScreen extends AbstractScreen {
     private static final int SEARCH_MAX_LENGTH = 64;
     private static final int NO_MOUSE = -10_000;
     private static final long PLAY_REFRESH_MS = 1000;
+    private static final Component SILENT_NOTE = Component.translatable("enhancedsoundcontrol.menu.silent_note");
 
 
     private final SoundCatalog catalog;
@@ -441,13 +442,23 @@ public class SoundMenuScreen extends AbstractScreen {
      * just as the player aims at one; they come in once it leaves.
      */
     private void refreshList(int mouseX, int mouseY) {
-        ListFilter filter = new ListFilter(state.view(), state.sort(), state.mode(), state.query(),
-                Set.copyOf(state.categories()), state.skyBlockMusic());
-        boolean followsSettings = filter.view() == SoundView.EDITED || filter.sort().usesSettings();
-        boolean followsPlays = filter.view() == SoundView.RECENT || filter.sort().usesPlays();
+        SoundView view = state.view();
+        SoundSort sort = state.sort();
+        SoundMode mode = state.mode();
+        String query = state.query();
+        Set<SoundSource> categories = state.categories();
+        boolean skyBlockMusic = state.skyBlockMusic();
+        boolean filterChanged = shownFilter == null
+                || shownFilter.view() != view
+                || shownFilter.sort() != sort
+                || shownFilter.mode() != mode
+                || shownFilter.skyBlockMusic() != skyBlockMusic
+                || !shownFilter.query().equals(query)
+                || !shownFilter.categories().equals(categories);
+        boolean followsSettings = view == SoundView.EDITED || sort.usesSettings();
+        boolean followsPlays = view == SoundView.RECENT || sort.usesPlays();
         SoundSettings settings = followsSettings ? SOUND_SETTINGS.snapshot() : null;
         int logVersion = followsPlays ? PLAY_LOG.version() : 0;
-        boolean filterChanged = !filter.equals(shownFilter);
         long now = Util.getMillis();
         boolean newPlays = logVersion != shownLogVersion && now - shownPlaysAt >= PLAY_REFRESH_MS;
         if (!filterChanged && settings == shownSettings
@@ -455,6 +466,9 @@ public class SoundMenuScreen extends AbstractScreen {
             return;
         }
         boolean firstBuild = shownFilter == null;
+        ListFilter filter = filterChanged
+                ? new ListFilter(view, sort, mode, query, Set.copyOf(categories), skyBlockMusic)
+                : shownFilter;
         shownFilter = filter;
         shownSettings = settings;
         shownLogVersion = logVersion;
@@ -481,8 +495,7 @@ public class SoundMenuScreen extends AbstractScreen {
      * the title, and nothing ever runs under the header buttons.
      */
     private void extractTitle(GuiGraphicsExtractor graphics) {
-        Component note = state.mode() == SoundMode.SILENT
-                ? Component.translatable("enhancedsoundcontrol.menu.silent_note") : null;
+        Component note = state.mode() == SoundMode.SILENT ? SILENT_NOTE : null;
         int titleWidth = this.font.width(this.title);
         int noteWidth = note == null ? 0 : this.font.width(note);
         int room = headerButtonsLeft - GAP - MARGIN;
@@ -509,7 +522,7 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     private Component emptyListMessage() {
-        if (state.view() == SoundView.RECENT && PLAY_LOG.heardSounds().isEmpty()) {
+        if (state.view() == SoundView.RECENT && !PLAY_LOG.hasHeard()) {
             return Component.translatable("enhancedsoundcontrol.menu.list.none_heard");
         }
         if (state.view() == SoundView.EDITED && SOUND_SETTINGS.edited(state.mode()).isEmpty()) {
@@ -544,7 +557,13 @@ public class SoundMenuScreen extends AbstractScreen {
         refreshList(mouseX, mouseY);
         fitDetail();
 
-        boolean overPopup = dropdowns.stream().anyMatch(dropdown -> dropdown.isOverPopup(mouseX, mouseY));
+        boolean overPopup = false;
+        for (Dropdown<?> value : dropdowns) {
+            if (value.isOverPopup(mouseX, mouseY)) {
+                overPopup = true;
+                break;
+            }
+        }
         int shownMouseX = overPopup ? NO_MOUSE : mouseX;
         int shownMouseY = overPopup ? NO_MOUSE : mouseY;
         super.extractRenderState(graphics, shownMouseX, shownMouseY, partialTick);

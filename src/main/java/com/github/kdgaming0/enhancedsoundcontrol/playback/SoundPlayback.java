@@ -24,11 +24,6 @@ import static com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl.SOU
 public final class SoundPlayback {
 
     /**
-     * What a sound with no setting plays at: unchanged.
-     */
-    private static final SoundTweak UNCHANGED = new SoundTweak(100, 100);
-
-    /**
      * Each sound instance's frequency roll, made the first time its volume is asked for (when it starts).
      * Looping and ticking sounds have their volume recalculated every tick; reusing the roll keeps them
      * steadily on or off instead of flickering. Weak keys drop instances once the game lets go of them.
@@ -43,6 +38,16 @@ public final class SoundPlayback {
     private static @Nullable SoundMode lastMode;
     private static ModConfig.@Nullable ListedVolumeBase lastBase;
     private static @Nullable SoundScope lastLocation;
+
+    /**
+     * Single-slot cache for back-to-back lookups of the same sound instance (e.g. SubtitleOverlayMixin
+     * followed immediately by SoundEngineMixin on the same play). Cleared each tick so no instance is retained.
+     */
+    private static @Nullable SoundInstance cachedInstance;
+    private static @Nullable SoundSettings cachedSettings;
+    private static @Nullable SoundMode cachedMode;
+    private static @Nullable SoundScope cachedLocation;
+    private static @Nullable SoundTweak cachedTweak;
 
     private SoundPlayback() {
     }
@@ -61,13 +66,14 @@ public final class SoundPlayback {
         ModConfig.ListedVolumeBase base = ModConfig.listedVolumeBase;
         SoundScope location = location();
         boolean changed = settings != lastSettings || enabled != lastEnabled || mode != lastMode
-                || base != lastBase || !location.equals(lastLocation);
+                || base != lastBase || (location != lastLocation && !location.equals(lastLocation));
         boolean first = lastSettings == null;
         lastSettings = settings;
         lastEnabled = enabled;
         lastMode = mode;
         lastBase = base;
         lastLocation = location;
+        cachedInstance = null;
         if (changed && !first) {
             minecraft.getSoundManager().refreshCategoryVolume(SoundSource.MASTER);
         }
@@ -80,12 +86,32 @@ public final class SoundPlayback {
      */
     public static @Nullable SoundTweak tweakFor(SoundInstance instance) {
         SoundTweak preview = SoundPreview.tweakOf(instance);
-        if (preview == null && !ModConfig.modEnabled) {
+        if (preview != null) {
+            return preview;
+        }
+        if (!ModConfig.modEnabled) {
             return null;
         }
-        SoundTweak tweak = preview != null ? preview
-                : SOUND_SETTINGS.resolve(ModConfig.activeMode(), instance.getIdentifier(), location());
-        return UNCHANGED.equals(tweak) && UNCHANGED.equals(ModConfig.activeMode().baseline()) ? null : tweak;
+        SoundMode mode = ModConfig.activeMode();
+        SoundSettings settings = SOUND_SETTINGS.snapshot();
+        if (mode == SoundMode.NORMAL && settings.profile(mode).sounds().isEmpty()) {
+            return null;
+        }
+        SoundScope location = location();
+        if (instance == cachedInstance && settings == cachedSettings && mode == cachedMode
+                && location == cachedLocation) {
+            return cachedTweak;
+        }
+        SoundTweak tweak = settings.resolve(mode, instance.getIdentifier(), location);
+        SoundTweak result = mode == SoundMode.NORMAL
+                && tweak.volume() == 100 && tweak.frequency() == SoundTweak.MAX_FREQUENCY
+                ? null : tweak;
+        cachedInstance = instance;
+        cachedSettings = settings;
+        cachedMode = mode;
+        cachedLocation = location;
+        cachedTweak = result;
+        return result;
     }
 
     /**
@@ -106,8 +132,12 @@ public final class SoundPlayback {
      * new play, and the decision is made while the sound is silent, so nothing cuts out mid-sound.
      */
     public static boolean passesFrequency(SoundInstance instance, float ownVolume, SoundTweak tweak) {
-        if (tweak.frequency() >= SoundTweak.MAX_FREQUENCY) {
+        int frequency = tweak.frequency();
+        if (frequency >= SoundTweak.MAX_FREQUENCY) {
             return true;
+        }
+        if (frequency <= 0) {
+            return false;
         }
         boolean silent = ownVolume <= 0.0F;
         FrequencyRoll roll = FREQUENCY_ROLLS.get(instance);
@@ -118,7 +148,7 @@ public final class SoundPlayback {
             roll.reRoll();
         }
         roll.silent = silent;
-        return roll.value < tweak.frequency();
+        return roll.value < frequency;
     }
 
     public static boolean isSilent(SoundInstance instance) {

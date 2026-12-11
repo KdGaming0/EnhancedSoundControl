@@ -67,6 +67,9 @@ public final class FinderHud implements HudElement {
     //? if fabric
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, @NonNull DeltaTracker deltaTracker) {
+        if (!finder.hasTarget()) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         long now = Util.getMillis();

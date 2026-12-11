@@ -4,20 +4,31 @@ import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Immutable snapshot of every per-sound setting in every mode.
  */
-public record SoundSettings(Map<SoundMode, SoundProfile> profiles) {
+public final class SoundSettings {
 
     public static final SoundSettings EMPTY = new SoundSettings(Map.of());
 
-    public SoundSettings {
-        profiles = Map.copyOf(profiles);
+    private final Map<SoundMode, SoundProfile> profiles;
+    private final SoundProfile normal;
+    private final SoundProfile silent;
+
+    public SoundSettings(Map<SoundMode, SoundProfile> profiles) {
+        this.profiles = Map.copyOf(profiles);
+        this.normal = this.profiles.getOrDefault(SoundMode.NORMAL, SoundProfile.EMPTY);
+        this.silent = this.profiles.getOrDefault(SoundMode.SILENT, SoundProfile.EMPTY);
+    }
+
+    public Map<SoundMode, SoundProfile> profiles() {
+        return profiles;
     }
 
     public SoundProfile profile(SoundMode mode) {
-        return profiles.getOrDefault(mode, SoundProfile.EMPTY);
+        return mode == SoundMode.NORMAL ? normal : silent;
     }
 
     public SoundEntry entry(SoundMode mode, Identifier sound) {
@@ -54,16 +65,39 @@ public record SoundSettings(Map<SoundMode, SoundProfile> profiles) {
      * @param location the current island, or {@link SoundScope#EVERYWHERE} when not on a known SkyBlock island
      */
     public SoundTweak resolve(SoundMode mode, Identifier sound, SoundScope location) {
-        SoundEntry entry = profile(mode).sounds().get(sound);
+        Map<Identifier, SoundEntry> sounds = (mode == SoundMode.NORMAL ? normal : silent).sounds();
+        if (sounds.isEmpty()) {
+            return mode.baseline();
+        }
+        SoundEntry entry = sounds.get(sound);
         if (entry == null) {
             return mode.baseline();
         }
         if (!location.isEverywhere()) {
-            SoundTweak override = entry.islands().get(location.island());
-            if (override != null) {
-                return override;
+            Map<String, SoundTweak> islands = entry.islands();
+            if (!islands.isEmpty()) {
+                SoundTweak override = islands.get(location.island());
+                if (override != null) {
+                    return override;
+                }
             }
         }
-        return entry.everywhere() != null ? entry.everywhere() : mode.baseline();
+        SoundTweak everywhere = entry.everywhere();
+        return everywhere != null ? everywhere : mode.baseline();
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        return this == obj || (obj instanceof SoundSettings other && profiles.equals(other.profiles));
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(profiles);
+    }
+
+    @Override
+    public String toString() {
+        return "SoundSettings[profiles=" + profiles + "]";
     }
 }

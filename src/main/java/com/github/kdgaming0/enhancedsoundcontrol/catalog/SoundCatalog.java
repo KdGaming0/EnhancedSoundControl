@@ -31,7 +31,7 @@ public final class SoundCatalog {
 
     private SoundCatalog(List<CatalogEntry> entries) {
         this.entries = entries;
-        this.byId = new HashMap<>(entries.size());
+        this.byId = HashMap.newHashMap(entries.size());
         for (CatalogEntry entry : entries) {
             byId.put(entry.id(), entry);
         }

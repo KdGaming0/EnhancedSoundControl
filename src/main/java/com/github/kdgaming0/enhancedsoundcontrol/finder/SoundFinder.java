@@ -3,7 +3,6 @@ package com.github.kdgaming0.enhancedsoundcontrol.finder;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayLog;
-import com.github.kdgaming0.enhancedsoundcontrol.heard.SoundPlay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -27,25 +26,55 @@ public final class SoundFinder {
     private static final double SAME_SPOT_SQR = 1.0;
 
     /**
-     * One marker.
-     *
-     * @param fade 1 when the sound just played, falling to 0 when the marker goes
+     * One marker, reused across frames to avoid per-frame allocations while Show in World is active.
      */
-    public record Marker(Vec3 position, float fade) {
+    public static final class Marker {
+        private Vec3 position;
+        private float fade;
+
+        private Marker(Vec3 position, float fade) {
+            this.position = position;
+            this.fade = fade;
+        }
+
+        private void set(Vec3 position, float fade) {
+            this.position = position;
+            this.fade = fade;
+        }
+
+        public Vec3 position() {
+            return position;
+        }
+
+        public float fade() {
+            return fade;
+        }
     }
 
     private final PlayLog log;
+    private final List<Marker> markerPool = new ArrayList<>();
+    private final List<Marker> activeMarkers = new ArrayList<>();
+    private final PlayLog.SpotConsumer spotCollector = this::collectSpot;
+    private long collectNow;
+
     private @Nullable Identifier sound;
     private Component name = Component.empty();
     private long startedAt;
     private long durationMs;
     /**
-     * The sound's last play before the start, shown until it plays again; null when it had none here.
+     * The sound's last position before the start, shown until it plays again; null when it had none here.
      */
-    private @Nullable SoundPlay lastBefore;
+    private @Nullable Vec3 lastBefore;
 
     public SoundFinder(PlayLog log) {
         this.log = log;
+    }
+
+    /**
+     * Fast check with no clock call: true only while a target sound is set.
+     */
+    public boolean hasTarget() {
+        return sound != null;
     }
 
     /**
@@ -63,13 +92,14 @@ public final class SoundFinder {
         this.name = name;
         this.startedAt = now;
         this.durationMs = ModConfig.showInWorldDuration * 1000L;
-        SoundPlay last = log.latestPlay(sound);
-        this.lastBefore = last != null && log.isHere(last) ? last : null;
+        this.lastBefore = log.latestPosition(sound);
     }
 
     public void stop() {
         sound = null;
         lastBefore = null;
+        activeMarkers.clear();
+        markerPool.clear();
     }
 
     /**
@@ -92,29 +122,44 @@ public final class SoundFinder {
 
     /**
      * The markers to draw at {@code now}, newest first. Only call while {@link #isActive}.
+     * Reuses an internal buffer; callers must not retain the returned list or its elements across frames.
      */
     public List<Marker> markers(long now) {
-        List<Marker> markers = new ArrayList<>();
-        log.forEachPlaySince(Math.max(startedAt, now - MARKER_MS), play -> {
-            if (play.id().equals(sound) && log.isHere(play) && !nearAny(markers, play.position())) {
-                markers.add(new Marker(play.position(), 1.0F - (float) (now - play.time()) / MARKER_MS));
-            }
-        });
-        if (lastBefore != null && !playedSinceStart()) {
-            markers.add(new Marker(lastBefore.position(), 1.0F));
+        activeMarkers.clear();
+        Identifier target = this.sound;
+        if (target == null) {
+            return activeMarkers;
         }
-        return markers;
+        collectNow = now;
+        log.forEachSpotSince(target, Math.max(startedAt, now - MARKER_MS), spotCollector);
+        if (lastBefore != null && !log.hasPlayedSince(target, startedAt)) {
+            addMarker(lastBefore, 1.0F);
+        }
+        return activeMarkers;
     }
 
-    private boolean playedSinceStart() {
-        boolean[] played = {false};
-        log.forEachPlaySince(startedAt, play -> played[0] |= play.id().equals(sound));
-        return played[0];
+    private void collectSpot(Vec3 position, long time) {
+        if (!nearAny(activeMarkers, position)) {
+            addMarker(position, 1.0F - (float) (collectNow - time) / MARKER_MS);
+        }
+    }
+
+    private void addMarker(Vec3 position, float fade) {
+        int index = activeMarkers.size();
+        Marker marker;
+        if (index < markerPool.size()) {
+            marker = markerPool.get(index);
+            marker.set(position, fade);
+        } else {
+            marker = new Marker(position, fade);
+            markerPool.add(marker);
+        }
+        activeMarkers.add(marker);
     }
 
     private static boolean nearAny(List<Marker> markers, Vec3 position) {
         for (Marker marker : markers) {
-            if (marker.position().distanceToSqr(position) < SAME_SPOT_SQR) {
+            if (marker.position.distanceToSqr(position) < SAME_SPOT_SQR) {
                 return true;
             }
         }

@@ -14,6 +14,7 @@ public final class HeardSound {
 
     private final Identifier id;
     private final EnumSet<SoundSource> categories = EnumSet.noneOf(SoundSource.class);
+    private Set<SoundSource> unmodifiableCategories;
     private int count;
     private SoundPlay last;
 
@@ -43,6 +44,9 @@ public final class HeardSound {
      * Every category this sound has been played in.
      */
     public Set<SoundSource> categories() {
-        return Collections.unmodifiableSet(categories);
+        if (unmodifiableCategories == null) {
+            unmodifiableCategories = Collections.unmodifiableSet(categories);
+        }
+        return unmodifiableCategories;
     }
 }
