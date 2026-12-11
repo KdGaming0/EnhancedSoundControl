@@ -23,8 +23,9 @@ public final class SoundMenuState {
     private SoundView view = SoundView.RECENT;
     private String query = "";
     private final EnumSet<SoundSource> categories = EnumSet.noneOf(SoundSource.class);
+    private boolean skyBlockMusic;
     private @Nullable Identifier selected;
-    private SoundScope scope = SoundScope.EVERYWHERE;
+    private final Set<String> selectedIslands = new LinkedHashSet<>();
 
     public SoundView view() {
         return view;
@@ -69,8 +70,21 @@ public final class SoundMenuState {
         }
     }
 
+    public boolean skyBlockMusic() {
+        return skyBlockMusic;
+    }
+
+    public void toggleSkyBlockMusic() {
+        skyBlockMusic = !skyBlockMusic;
+    }
+
+    public void setSkyBlockMusic(boolean skyBlockMusic) {
+        this.skyBlockMusic = skyBlockMusic;
+    }
+
     public void clearCategories() {
         categories.clear();
+        skyBlockMusic = false;
     }
 
     /**
@@ -85,20 +99,40 @@ public final class SoundMenuState {
      */
     public void select(@Nullable Identifier sound) {
         if (!Objects.equals(sound, selected)) {
-            scope = SoundScope.EVERYWHERE;
+            selectedIslands.clear();
         }
         this.selected = sound;
     }
 
     /**
-     * Where the sliders' edits go: Everywhere, or the island picked in the Editing selector (SkyBlock only).
+     * The islands picked in the Editing selector (SkyBlock only). Empty means editing Everywhere.
      */
-    public SoundScope scope() {
-        return scope;
+    public Set<String> selectedIslands() {
+        return Collections.unmodifiableSet(selectedIslands);
     }
 
-    public void setScope(SoundScope scope) {
-        this.scope = scope;
+    public boolean isEditingEverywhere() {
+        return selectedIslands.isEmpty();
+    }
+
+    public void toggleIsland(String island) {
+        if (!selectedIslands.remove(island)) {
+            selectedIslands.add(island);
+        }
+    }
+
+    public void clearSelectedIslands() {
+        selectedIslands.clear();
+    }
+
+    /**
+     * The scopes the sliders edit: Everywhere when no islands are checked, else each checked island.
+     */
+    public List<SoundScope> editingScopes() {
+        if (selectedIslands.isEmpty()) {
+            return List.of(SoundScope.EVERYWHERE);
+        }
+        return selectedIslands.stream().map(SoundScope::ofIsland).toList();
     }
 
     /**

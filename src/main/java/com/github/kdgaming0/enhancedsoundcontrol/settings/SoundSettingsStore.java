@@ -83,13 +83,28 @@ public final class SoundSettingsStore {
     }
 
     /**
-     * Applies the same value to several islands at once, as confirmed in the "Copy to..." dialog.
+     * Sets Volume across {@code scopes} in one atomic update, leaving each scope's Frequency untouched.
      */
-    public void copyToIslands(SoundMode mode, Identifier sound, SoundTweak tweak, Collection<String> islands) {
-        Objects.requireNonNull(tweak, "tweak");
+    public void setVolume(SoundMode mode, Identifier sound, Collection<SoundScope> scopes, int volume) {
         update(settings -> {
-            for (String island : islands) {
-                settings = set(settings, mode, sound, SoundScope.ofIsland(island), tweak);
+            for (SoundScope scope : scopes) {
+                SoundTweak existing = settings.entry(mode, sound).get(scope);
+                SoundTweak base = existing != null ? existing : fallback(settings, mode, sound, scope);
+                settings = set(settings, mode, sound, scope, base.withVolume(volume));
+            }
+            return settings;
+        });
+    }
+
+    /**
+     * Sets Frequency across {@code scopes} in one atomic update, leaving each scope's Volume untouched.
+     */
+    public void setFrequency(SoundMode mode, Identifier sound, Collection<SoundScope> scopes, int frequency) {
+        update(settings -> {
+            for (SoundScope scope : scopes) {
+                SoundTweak existing = settings.entry(mode, sound).get(scope);
+                SoundTweak base = existing != null ? existing : fallback(settings, mode, sound, scope);
+                settings = set(settings, mode, sound, scope, base.withFrequency(frequency));
             }
             return settings;
         });
@@ -101,8 +116,26 @@ public final class SoundSettingsStore {
         update(settings -> resetVolume(settings, mode, sound, scope));
     }
 
+    public void resetVolume(SoundMode mode, Identifier sound, Collection<SoundScope> scopes) {
+        update(settings -> {
+            for (SoundScope scope : scopes) {
+                settings = resetVolume(settings, mode, sound, scope);
+            }
+            return settings;
+        });
+    }
+
     public void resetFrequency(SoundMode mode, Identifier sound, SoundScope scope) {
         update(settings -> resetFrequency(settings, mode, sound, scope));
+    }
+
+    public void resetFrequency(SoundMode mode, Identifier sound, Collection<SoundScope> scopes) {
+        update(settings -> {
+            for (SoundScope scope : scopes) {
+                settings = resetFrequency(settings, mode, sound, scope);
+            }
+            return settings;
+        });
     }
 
     /**

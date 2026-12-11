@@ -63,6 +63,9 @@ public class ModConfig extends MidnightConfig {
     @Entry(min = 10, max = 50, isSlider = true)
     public static int recentListSize = 20;
 
+    @Entry(min = 5, max = 60, isSlider = true)
+    public static int showInWorldDuration = 15;
+
     @Hidden
     @Entry
     public static Notice notice = Notice.UNDECIDED;
@@ -112,7 +115,7 @@ public class ModConfig extends MidnightConfig {
             //? if >=26.3 {
             return this == NONE || InputConstants.isKeyDown(keyCode);
             //?} else
-            /*return this == NONE || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);*/
+            //return this == NONE || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keyCode);
         }
 
         public boolean typesText() {

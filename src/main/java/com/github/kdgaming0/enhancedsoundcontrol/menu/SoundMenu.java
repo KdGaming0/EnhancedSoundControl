@@ -47,7 +47,7 @@ public final class SoundMenu {
                     //? if >=26.3 {
                     InputConstants.Type.KEYBOARD, InputConstants.KEY_S, CATEGORY);
                     //?} else
-                    /*InputConstants.Type.KEYSYM, InputConstants.KEY_S, CATEGORY);*/
+                    //InputConstants.Type.KEYSYM, InputConstants.KEY_S, CATEGORY);
         }
         return openKey;
     }

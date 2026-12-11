@@ -10,7 +10,7 @@ import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 //? if >=26.2 {
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
 //?} else
-/*import net.minecraft.client.gui.components.TabButton;*/
+//import net.minecraft.client.gui.components.TabButton;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 //? if >=26.2 {
 public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
 //?} else
-/*public class ViewTabButton extends TabButton implements IWidget {*/
+//public class ViewTabButton extends TabButton implements IWidget {
 
     public static final int HEIGHT = 16;
     /**

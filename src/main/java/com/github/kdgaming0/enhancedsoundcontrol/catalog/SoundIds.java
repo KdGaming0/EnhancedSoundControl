@@ -9,6 +9,9 @@ import net.minecraft.resources.Identifier;
  */
 public final class SoundIds {
 
+    public static final String SKYBLOCK_NAMESPACE = "hypixel_skyblock";
+    private static final String MUSIC_PREFIX = "music.";
+
     private SoundIds() {
     }
 
@@ -16,5 +19,12 @@ public final class SoundIds {
         return ModConfig.hideMinecraftNamespace && id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)
                 ? id.getPath()
                 : id.toString();
+    }
+
+    /**
+     * Whether {@code id} is one of Hypixel SkyBlock's server resource-pack music tracks.
+     */
+    public static boolean isSkyBlockMusic(Identifier id) {
+        return SKYBLOCK_NAMESPACE.equals(id.getNamespace()) && id.getPath().startsWith(MUSIC_PREFIX);
     }
 }

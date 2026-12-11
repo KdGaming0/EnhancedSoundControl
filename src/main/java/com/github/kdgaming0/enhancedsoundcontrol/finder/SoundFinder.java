@@ -1,5 +1,6 @@
 package com.github.kdgaming0.enhancedsoundcontrol.finder;
 
+import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayLog;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.SoundPlay;
@@ -12,8 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Show in world: for {@value #DURATION_MS} ms after it starts, every play of one sound becomes a marker
- * where it played. Reads the {@link PlayLog} and keeps no plays of its own. Used on the client thread.
+ * Show in world: for {@link ModConfig#showInWorldDuration} seconds after it starts, every play of one sound
+ * becomes a marker where it played. Reads the {@link PlayLog} and keeps no plays of its own. Used on the
+ * client thread.
  *
  * <p>Each marker lasts {@value #MARKER_MS} ms after its play, so a sound that plays constantly
  * (footsteps) doesn't flood the screen. The sound's last play before the start is shown too, until the
@@ -21,7 +23,6 @@ import java.util.List;
  */
 public final class SoundFinder {
 
-    public static final long DURATION_MS = 30_000;
     public static final long MARKER_MS = 5_000;
     private static final double SAME_SPOT_SQR = 1.0;
 
@@ -37,6 +38,7 @@ public final class SoundFinder {
     private @Nullable Identifier sound;
     private Component name = Component.empty();
     private long startedAt;
+    private long durationMs;
     /**
      * The sound's last play before the start, shown until it plays again; null when it had none here.
      */
@@ -60,6 +62,7 @@ public final class SoundFinder {
         this.sound = sound;
         this.name = name;
         this.startedAt = now;
+        this.durationMs = ModConfig.showInWorldDuration * 1000L;
         SoundPlay last = log.latestPlay(sound);
         this.lastBefore = last != null && log.isHere(last) ? last : null;
     }
@@ -73,7 +76,7 @@ public final class SoundFinder {
      * Whether a sound is being shown at {@code now}; stops the finder once its time is up.
      */
     public boolean isActive(long now) {
-        if (sound != null && now - startedAt >= DURATION_MS) {
+        if (sound != null && now - startedAt >= durationMs) {
             stop();
         }
         return sound != null;
@@ -84,7 +87,7 @@ public final class SoundFinder {
     }
 
     public long remainingMs(long now) {
-        return Math.max(0, DURATION_MS - (now - startedAt));
+        return Math.max(0, durationMs - (now - startedAt));
     }
 
     /**

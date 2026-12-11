@@ -5,7 +5,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
 //? if fabric {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 //?} else
-/*import net.neoforged.neoforge.client.gui.GuiLayer;*/
+//import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -32,13 +32,13 @@ import java.util.List;
 //? if fabric {
 public final class FinderHud implements HudElement {
 //?} else
-/*public final class FinderHud implements GuiLayer {*/
+//public final class FinderHud implements GuiLayer {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "sound_finder");
 
     private static final Identifier ARROW = Identifier.fromNamespaceAndPath(EnhancedSoundControl.MOD_ID, "icon/finder_arrow");
-    private static final int ARROW_SIZE = 16;
-    private static final int EDGE_MARGIN = 14;
+    private static final int ARROW_SIZE = 20;
+    private static final int EDGE_MARGIN = 18;
     private static final int DOT_RADIUS = 3;
     private static final int LABEL_GAP = 4;
     private static final int LABEL_PADDING = 2;
@@ -78,7 +78,7 @@ public final class FinderHud implements HudElement {
         //? if >=26.2 {
         Camera camera = minecraft.gameRenderer.mainCamera();
         //?} else
-        /*Camera camera = minecraft.gameRenderer.getMainCamera();*/
+        //Camera camera = minecraft.gameRenderer.getMainCamera();
         List<SoundFinder.Marker> markers = finder.markers(now);
         for (int i = markers.size() - 1; i >= 0; i--) {
             SoundFinder.Marker marker = markers.get(i);
@@ -156,7 +156,9 @@ public final class FinderHud implements HudElement {
         float inward = ARROW_SIZE / 2F + LABEL_GAP;
         int textX = (int) (x - Math.cos(angle) * (inward + textWidth / 2F)) - textWidth / 2;
         int textY = (int) (y - Math.sin(angle) * (inward + font.lineHeight / 2F)) - font.lineHeight / 2;
-        graphics.text(font, distance, textX, textY, ARGB.color(fade, TEXT_RGB), true);
+        graphics.fill(textX - LABEL_PADDING, textY - LABEL_PADDING, textX + textWidth + LABEL_PADDING,
+                textY + font.lineHeight, ARGB.color(fade * LABEL_BACKGROUND_ALPHA / 255F, OUTLINE_RGB));
+        graphics.text(font, distance, textX, textY, ARGB.color(fade, TEXT_RGB), false);
     }
 
     private static double dot(Vec3 vector, Vector3fc axis) {

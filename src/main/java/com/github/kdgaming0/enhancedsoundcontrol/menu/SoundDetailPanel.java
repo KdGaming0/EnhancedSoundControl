@@ -8,6 +8,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
+import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayDescription;
 import com.github.kdgaming0.enhancedsoundcontrol.island.VisitedIslands;
@@ -32,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
-import java.util.function.BiFunction;
+import java.util.function.IntConsumer;
 import java.util.function.ToIntFunction;
 
 /**
@@ -78,8 +79,9 @@ public class SoundDetailPanel extends AbstractComponent {
     private static final Component PLAYING = Component.translatable("enhancedsoundcontrol.menu.detail.playing");
     private static final Tooltip REMOVE_TOOLTIP =
             Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.remove.tooltip"));
-    private static final Tooltip SHOW_TOOLTIP =
-            Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world.tooltip"));
+    private static final Component MIXED_TOOLTIP_TEXT =
+            Component.translatable("enhancedsoundcontrol.menu.detail.mixed.tooltip");
+    private static final Tooltip MIXED_TOOLTIP = Tooltip.create(MIXED_TOOLTIP_TEXT);
     private static final Tooltip SHOW_NOT_HEARD_TOOLTIP =
             Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world.not_heard"));
     private static final Tooltip SHOW_NO_POSITION_TOOLTIP =
@@ -88,7 +90,7 @@ public class SoundDetailPanel extends AbstractComponent {
     private final SoundMenuState state;
     private final SoundCatalog catalog;
     private final boolean skyBlock;
-    private @Nullable Dropdown<SoundScope> editingDropdown;
+    private @Nullable Dropdown<String> editingDropdown;
     private int editingY;
     private int statusY;
     private int scopeDividerY = -1;
@@ -104,10 +106,12 @@ public class SoundDetailPanel extends AbstractComponent {
     private int noteIslands = -1;
     private int noteWidth = -1;
     private List<FormattedCharSequence> noteLines = List.of();
-    private List<SoundScope> scopeOptions = List.of(SoundScope.EVERYWHERE);
+    private List<String> islandOptions = List.of();
     private final FlashTooltipButton copyButton;
     private final ButtonWidget showButton;
     private Tooltip showTooltip;
+    private int showTooltipDuration = -1;
+    private @Nullable Tooltip showActiveTooltip;
     private final List<AbstractWidget> soundWidgets = new ArrayList<>();
     private final List<TweakRow> tweakRows = new ArrayList<>(2);
 
@@ -124,7 +128,7 @@ public class SoundDetailPanel extends AbstractComponent {
         this.catalog = catalog;
         this.skyBlock = skyBlock;
         Font font = Minecraft.getInstance().font;
-        int buttonsY = PADDING + NAME_SCALE * font.lineHeight + 3 + 2 * LINE + 2;
+        int buttonsY = PADDING + NAME_SCALE * font.lineHeight + 3 + 3 * LINE + 2;
         Component showLabel = Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world");
         int room = contentWidth();
         int copyWidth = Math.min(room, buttonWidth(font, COPY_ID));
@@ -160,11 +164,13 @@ public class SoundDetailPanel extends AbstractComponent {
                 button -> showInWorld());
         addSoundWidget(showButton);
 
-        addTweakRow(sliderY, "volume", SoundTweak.MAX_VOLUME, VOLUME_MARK, SoundTweak::volume, SoundTweak::withVolume,
-                () -> EnhancedSoundControl.SOUND_SETTINGS.resetVolume(state.mode(), state.selected(), scope()));
+        addTweakRow(sliderY, "volume", SoundTweak.MAX_VOLUME, VOLUME_MARK, SoundTweak::volume,
+                value -> EnhancedSoundControl.SOUND_SETTINGS.setVolume(state.mode(), state.selected(), editingScopes(), value),
+                () -> EnhancedSoundControl.SOUND_SETTINGS.resetVolume(state.mode(), state.selected(), editingScopes()));
         addTweakRow(sliderY + SLIDER_HEIGHT + GAP, "frequency", SoundTweak.MAX_FREQUENCY, -1,
-                SoundTweak::frequency, SoundTweak::withFrequency,
-                () -> EnhancedSoundControl.SOUND_SETTINGS.resetFrequency(state.mode(), state.selected(), scope()));
+                SoundTweak::frequency,
+                value -> EnhancedSoundControl.SOUND_SETTINGS.setFrequency(state.mode(), state.selected(), editingScopes(), value),
+                () -> EnhancedSoundControl.SOUND_SETTINGS.resetFrequency(state.mode(), state.selected(), editingScopes()));
         if (skyBlock) {
             this.overridesDividerY = sliderY + 2 * SLIDER_HEIGHT + GAP + SECTION_GAP;
             this.overridesY = sectionContent(overridesDividerY);
@@ -188,11 +194,13 @@ public class SoundDetailPanel extends AbstractComponent {
         Font font = Minecraft.getInstance().font;
         this.editingY = y;
         int dropdownX = PADDING + font.width(Component.translatable("enhancedsoundcontrol.menu.detail.editing")) + GAP;
-        this.editingDropdown = Dropdown.<SoundScope>builder(Component.translatable("enhancedsoundcontrol.menu.detail.editing"))
-                .options(() -> scopeOptions, this::scopeName)
-                .selected(option -> option.equals(state.scope()))
-                .onPick(state::setScope)
-                .summary(() -> scopeName(state.scope()))
+        this.editingDropdown = Dropdown.<String>builder(Component.translatable("enhancedsoundcontrol.menu.detail.editing"))
+                .options(() -> islandOptions, this::islandOptionName)
+                .selected(island -> state.selectedIslands().contains(island))
+                .onPick(state::toggleIsland)
+                .clearOption(Component.translatable("enhancedsoundcontrol.menu.detail.everywhere"), state::clearSelectedIslands)
+                .summary(this::editingSummary)
+                .multiSelect()
                 .build(dropdownX, y, contentRight() - dropdownX);
         addSoundWidget(editingDropdown);
         this.statusY = y + Dropdown.HEIGHT + GAP;
@@ -267,34 +275,35 @@ public class SoundDetailPanel extends AbstractComponent {
         return PADDING + contentWidth();
     }
 
-    public @Nullable Dropdown<SoundScope> editingDropdown() {
+    public @Nullable Dropdown<String> editingDropdown() {
         return editingDropdown;
     }
 
     /**
-     * One slider with its reset button. The reset button is enabled while the field differs from what it
-     * falls back to, which is also what its tooltip names.
+     * One slider with its reset button. The reset button is enabled while any edited scope's field differs
+     * from what it falls back to, which is also what its tooltip names.
      *
      * @param name lang key suffix: {@code detail.<name>} labels the slider, {@code detail.reset_<name>} the button
      */
     private void addTweakRow(int y, String name, int max, int mark, ToIntFunction<SoundTweak> field,
-                             BiFunction<SoundTweak, Integer, SoundTweak> withField, Runnable reset) {
+                             IntConsumer write, Runnable reset) {
         Font font = Minecraft.getInstance().font;
         int labelColumn = Math.max(font.width(Component.translatable("enhancedsoundcontrol.menu.detail.volume")),
                 font.width(Component.translatable("enhancedsoundcontrol.menu.detail.frequency"))) + GAP * 2;
-        int numberColumn = GAP + font.width(percent(SoundTweak.MAX_VOLUME)); // the widest number shown
+        int numberColumn = GAP + Math.max(font.width(percent(SoundTweak.MAX_VOLUME)),
+                font.width(Component.translatable("enhancedsoundcontrol.menu.detail.mixed")));
         int sliderX = PADDING + labelColumn;
         int sliderWidth = contentRight() - ResetButton.SIZE - GAP - numberColumn - sliderX;
         PercentSlider slider = new PercentSlider(sliderX, y, sliderWidth, SLIDER_HEIGHT,
                 "enhancedsoundcontrol.menu.detail." + name + ".narration", max, mark,
-                () -> field.applyAsInt(current()), value -> edit(withField.apply(current(), value)));
+                () -> uniformValue(field), write);
         addSoundWidget(slider);
         tweakRows.add(new TweakRow(y, Component.translatable("enhancedsoundcontrol.menu.detail." + name), slider,
                 field));
         addSoundWidget(new ResetButton(contentRight() - ResetButton.SIZE, y,
                 Component.translatable("enhancedsoundcontrol.menu.detail.reset_" + name),
-                () -> field.applyAsInt(current()) != field.applyAsInt(fallback()),
-                () -> Component.translatable("enhancedsoundcontrol.menu.detail.reset_to", field.applyAsInt(fallback())),
+                () -> anyChanged(field),
+                () -> Component.translatable("enhancedsoundcontrol.menu.detail.reset_to", fallbackValue(field)),
                 reset));
     }
 
@@ -303,23 +312,23 @@ public class SoundDetailPanel extends AbstractComponent {
         addWidget((IWidget) widget);
     }
 
-    private SoundScope scope() {
-        return skyBlock ? state.scope() : SoundScope.EVERYWHERE;
+    private List<SoundScope> editingScopes() {
+        return skyBlock ? state.editingScopes() : List.of(SoundScope.EVERYWHERE);
     }
 
-    private List<SoundScope> scopeOptions(Identifier sound) {
+    private List<String> islandOptions(Identifier sound) {
         VisitedIslands visited = EnhancedSoundControl.VISITED_ISLANDS;
         SoundScope here = EnhancedSoundControl.ISLANDS.currentIsland();
         TreeSet<String> others = new TreeSet<>(Comparator.comparing(visited::name).thenComparing(island -> island));
+        others.addAll(VisitedIslands.KNOWN_ISLANDS);
         others.addAll(visited.islands());
         others.addAll(overrides(sound));
-        List<SoundScope> options = new ArrayList<>(others.size() + 2);
-        options.add(SoundScope.EVERYWHERE);
+        List<String> options = new ArrayList<>(others.size() + 1);
         if (here != null) {
-            options.add(here);
+            options.add(here.island());
             others.remove(here.island());
         }
-        others.forEach(island -> options.add(SoundScope.ofIsland(island)));
+        options.addAll(others);
         return options;
     }
 
@@ -328,29 +337,61 @@ public class SoundDetailPanel extends AbstractComponent {
         return entry != null ? entry.islands().keySet() : Set.of();
     }
 
-    private Component scopeName(SoundScope scope) {
-        if (scope.isEverywhere()) {
-            return Component.translatable("enhancedsoundcontrol.menu.detail.everywhere");
-        }
-        String name = EnhancedSoundControl.VISITED_ISLANDS.name(scope.island());
-        return scope.equals(EnhancedSoundControl.ISLANDS.currentIsland())
+    private Component islandOptionName(String island) {
+        String name = EnhancedSoundControl.VISITED_ISLANDS.name(island);
+        SoundScope here = EnhancedSoundControl.ISLANDS.currentIsland();
+        return here != null && island.equals(here.island())
                 ? Component.translatable("enhancedsoundcontrol.menu.detail.island_here", name)
                 : Component.literal(name);
     }
 
+    private Component editingSummary() {
+        Set<String> picked = state.selectedIslands();
+        if (picked.isEmpty()) {
+            return Component.translatable("enhancedsoundcontrol.menu.detail.everywhere");
+        }
+        if (picked.size() > 2) {
+            return Component.translatable("enhancedsoundcontrol.menu.detail.islands_count", picked.size());
+        }
+        List<String> ordered = islandOptions.stream().filter(picked::contains).toList();
+        if (ordered.isEmpty()) {
+            ordered = List.copyOf(picked);
+        }
+        Component first = islandOptionName(ordered.getFirst());
+        return ordered.size() == 1 ? first
+                : Component.translatable("enhancedsoundcontrol.menu.detail.islands_pair", first, islandOptionName(ordered.get(1)));
+    }
+
     /**
-     * The selected sound's value in the edited scope. Only call while a sound is selected.
+     * The value of {@code field} across all edited scopes, or {@link PercentSlider#MIXED} when they disagree.
      */
-    private SoundTweak current() {
-        return EnhancedSoundControl.SOUND_SETTINGS.get(state.mode(), state.selected(), scope());
+    private int uniformValue(ToIntFunction<SoundTweak> field) {
+        List<SoundScope> scopes = editingScopes();
+        int first = field.applyAsInt(EnhancedSoundControl.SOUND_SETTINGS.get(state.mode(), state.selected(), scopes.getFirst()));
+        for (int i = 1; i < scopes.size(); i++) {
+            int value = field.applyAsInt(EnhancedSoundControl.SOUND_SETTINGS.get(state.mode(), state.selected(), scopes.get(i)));
+            if (value != first) {
+                return PercentSlider.MIXED;
+            }
+        }
+        return first;
     }
 
-    private SoundTweak fallback() {
-        return EnhancedSoundControl.SOUND_SETTINGS.fallback(state.mode(), state.selected(), scope());
+    private boolean anyChanged(ToIntFunction<SoundTweak> field) {
+        for (SoundScope scope : editingScopes()) {
+            SoundTweak current = EnhancedSoundControl.SOUND_SETTINGS.get(state.mode(), state.selected(), scope);
+            SoundTweak fallback = EnhancedSoundControl.SOUND_SETTINGS.fallback(state.mode(), state.selected(), scope);
+            if (field.applyAsInt(current) != field.applyAsInt(fallback)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    private void edit(SoundTweak tweak) {
-        EnhancedSoundControl.SOUND_SETTINGS.set(state.mode(), state.selected(), scope(), tweak);
+    private int fallbackValue(ToIntFunction<SoundTweak> field) {
+        SoundTweak fallback = EnhancedSoundControl.SOUND_SETTINGS.fallback(state.mode(), state.selected(),
+                editingScopes().getFirst());
+        return field.applyAsInt(fallback);
     }
 
     private void playTest(FlashTooltipButton button) {
@@ -359,7 +400,11 @@ public class SoundDetailPanel extends AbstractComponent {
             return;
         }
         SoundSource category = catalog.entryFor(selected).categories().iterator().next();
-        SoundPreview.play(selected, category, current().volume());
+        int volume = uniformValue(SoundTweak::volume);
+        if (volume == PercentSlider.MIXED) {
+            volume = EnhancedSoundControl.SOUND_SETTINGS.get(state.mode(), selected, editingScopes().getFirst()).volume();
+        }
+        SoundPreview.play(selected, category, volume);
         button.flash(PLAYING);
     }
 
@@ -409,7 +454,12 @@ public class SoundDetailPanel extends AbstractComponent {
 
         HeardSound heard = EnhancedSoundControl.PLAY_LOG.heard(selected);
         showButton.active = Minecraft.getInstance().player != null && EnhancedSoundControl.SOUND_FINDER.canShow(heard);
-        Tooltip tooltip = showButton.active ? SHOW_TOOLTIP
+        if (showActiveTooltip == null || showTooltipDuration != ModConfig.showInWorldDuration) {
+            showTooltipDuration = ModConfig.showInWorldDuration;
+            showActiveTooltip = Tooltip.create(Component.translatable(
+                    "enhancedsoundcontrol.menu.detail.show_in_world.tooltip", showTooltipDuration));
+        }
+        Tooltip tooltip = showButton.active ? showActiveTooltip
                 : heard == null ? SHOW_NOT_HEARD_TOOLTIP : SHOW_NO_POSITION_TOOLTIP;
         if (tooltip != showTooltip) {
             showTooltip = tooltip;
@@ -424,16 +474,24 @@ public class SoundDetailPanel extends AbstractComponent {
         graphics.pose().scale(NAME_SCALE, NAME_SCALE);
         graphics.text(font, Text.ellipsize(font, name, textWidth / NAME_SCALE), 0, 0, Palette.TEXT, false);
         graphics.pose().popMatrix();
-        int idY = y + nameHeight + 3;
+        int metaY = y + nameHeight + 3;
+        Component categoryLabel = Component.translatable("enhancedsoundcontrol.menu.list.category_label")
+                .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
+        Component idLabel = Component.translatable("enhancedsoundcontrol.menu.list.id_label")
+                .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
+        int valueX = x + Math.max(font.width(categoryLabel), font.width(idLabel));
+
+        graphics.text(font, categoryLabel, x, metaY, Palette.TEXT, false);
         String category = SoundRow.categoryLabel(entry.categories());
-        int idX = x;
         if (!category.isEmpty()) {
-            idX += Pill.draw(graphics, font, category, x, idY, false) + GAP;
+            Pill.draw(graphics, font, category, valueX, metaY, false);
         }
+
+        int idY = metaY + LINE;
+        graphics.text(font, idLabel, x, idY, Palette.TEXT, false);
         String id = SoundIds.display(selected);
-        if (!id.equals(name)) {
-            graphics.text(font, Text.ellipsize(font, id, x + textWidth - idX), idX, idY, Palette.TEXT_FAINT, false);
-        }
+        graphics.text(font, Text.ellipsize(font, id, x + textWidth - valueX), valueX, idY, Palette.TEXT_MUTED, false);
+
         graphics.text(font, Text.ellipsize(font, heardLine(selected), textWidth), x, idY + LINE, Palette.TEXT_MUTED, false);
 
         int top = getTotalY();
@@ -441,7 +499,7 @@ public class SoundDetailPanel extends AbstractComponent {
             extractSection(graphics, font, "scope", top + scopeDividerY);
         }
         extractSection(graphics, font, "playback", top + playbackDividerY);
-        extractTweakRows(graphics, font, x);
+        extractTweakRows(graphics, font, x, mouseX, mouseY);
         if (skyBlock) {
             extractScope(graphics, font, selected, x, textWidth);
             extractSection(graphics, font, "overrides", top + overridesDividerY);
@@ -489,19 +547,29 @@ public class SoundDetailPanel extends AbstractComponent {
     }
 
     /**
-     * Each slider's label, and its number: amber when it differs from what Reset would restore.
+     * Each slider's label, and its number (or "Mixed" when editing islands with different values): amber when
+     * it differs from what Reset would restore.
      */
-    private void extractTweakRows(GuiGraphicsExtractor graphics, Font font, int x) {
-        SoundTweak current = current();
-        SoundTweak fallback = fallback();
+    private void extractTweakRows(GuiGraphicsExtractor graphics, Font font, int x, int mouseX, int mouseY) {
         int numberRight = getTotalX() + contentRight() - ResetButton.SIZE - GAP;
         for (TweakRow row : tweakRows) {
-            int textY = getTotalY() + row.y() + (SLIDER_HEIGHT - font.lineHeight) / 2 + 1;
+            int rowTop = getTotalY() + row.y();
+            int textY = rowTop + (SLIDER_HEIGHT - font.lineHeight) / 2 + 1;
             graphics.text(font, row.label(), x, textY, Palette.TEXT_SECONDARY, false);
-            String number = percent(row.slider().shownPercent());
-            boolean changed = row.field().applyAsInt(current) != row.field().applyAsInt(fallback);
-            graphics.text(font, number, numberRight - font.width(number), textY,
+            boolean mixed = row.slider().isMixed();
+            row.slider().setTooltip(mixed ? MIXED_TOOLTIP : null);
+            String number = mixed
+                    ? Component.translatable("enhancedsoundcontrol.menu.detail.mixed").getString()
+                    : percent(row.slider().shownPercent());
+            int numberWidth = font.width(number);
+            int numberX = numberRight - numberWidth;
+            boolean changed = mixed || anyChanged(row.field());
+            graphics.text(font, number, numberX, textY,
                     changed ? Palette.ACCENT : Palette.TEXT_MUTED, false);
+            if (mixed && mouseX >= numberX && mouseX < numberRight
+                    && mouseY >= rowTop && mouseY < rowTop + SLIDER_HEIGHT) {
+                graphics.setTooltipForNextFrame(font, font.split(MIXED_TOOLTIP_TEXT, 200), mouseX, mouseY);
+            }
         }
     }
 
@@ -521,29 +589,45 @@ public class SoundDetailPanel extends AbstractComponent {
     }
 
     private void extractScope(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x, int textWidth) {
-        scopeOptions = scopeOptions(selected);
-        SoundScope scope = state.scope();
-        boolean ownValues = !scope.isEverywhere()
-                && EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected, scope);
+        islandOptions = islandOptions(selected);
+        Set<String> picked = state.selectedIslands();
 
         int top = getTotalY();
         graphics.text(font, Component.translatable("enhancedsoundcontrol.menu.detail.editing"),
                 x, top + editingY + (Dropdown.HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
 
+        boolean accent = false;
         Component status;
-        if (scope.isEverywhere()) {
+        if (picked.isEmpty()) {
             status = Component.translatable("enhancedsoundcontrol.menu.detail.status.everywhere");
-        } else {
-            String island = EnhancedSoundControl.VISITED_ISLANDS.name(scope.island());
+        } else if (picked.size() == 1) {
+            String only = picked.iterator().next();
+            boolean ownValues = EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected,
+                    SoundScope.ofIsland(only));
+            accent = ownValues;
+            String island = EnhancedSoundControl.VISITED_ISLANDS.name(only);
             status = ownValues
                     ? Component.translatable("enhancedsoundcontrol.menu.detail.status.own", island)
                     : Component.translatable("enhancedsoundcontrol.menu.detail.status.using_everywhere");
+        } else {
+            boolean mixed = uniformValue(SoundTweak::volume) == PercentSlider.MIXED
+                    || uniformValue(SoundTweak::frequency) == PercentSlider.MIXED;
+            boolean anyOwn = picked.stream().anyMatch(island ->
+                    EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected, SoundScope.ofIsland(island)));
+            accent = mixed || anyOwn;
+            if (mixed) {
+                status = Component.translatable("enhancedsoundcontrol.menu.detail.status.multi_mixed", picked.size());
+            } else if (anyOwn) {
+                status = Component.translatable("enhancedsoundcontrol.menu.detail.status.multi_own", picked.size());
+            } else {
+                status = Component.translatable("enhancedsoundcontrol.menu.detail.status.multi_everywhere", picked.size());
+            }
         }
         int dotY = top + statusY + (font.lineHeight - STATUS_DOT) / 2 - 1;
-        graphics.fill(x, dotY, x + STATUS_DOT, dotY + STATUS_DOT, ownValues ? Palette.ACCENT : Palette.TEXT_FAINT);
+        graphics.fill(x, dotY, x + STATUS_DOT, dotY + STATUS_DOT, accent ? Palette.ACCENT : Palette.TEXT_FAINT);
         int textX = x + STATUS_DOT + GAP;
         graphics.text(font, Text.ellipsize(font, status.getString(), textWidth - (textX - x)), textX, top + statusY,
-                ownValues ? Palette.ACCENT : Palette.TEXT_MUTED, false);
+                accent ? Palette.ACCENT : Palette.TEXT_MUTED, false);
     }
 
     /**
@@ -568,7 +652,7 @@ public class SoundDetailPanel extends AbstractComponent {
         }
         int nameWidth = textWidth - Math.min(REMOVE_BUTTON_WIDTH, textWidth) - GAP;
         for (int i = 0; i < shownOverrides.size(); i++) {
-            String name = scopeName(SoundScope.ofIsland(shownOverrides.get(i))).getString();
+            String name = islandOptionName(shownOverrides.get(i)).getString();
             graphics.text(font, Text.ellipsize(font, name, nameWidth), x,
                     top + i * OVERRIDE_ROW + (BUTTON_HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
         }

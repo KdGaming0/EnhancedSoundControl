@@ -28,6 +28,34 @@ public final class VisitedIslands {
     private static final String VISITED = "visited";
     private static final int CURRENT_VERSION = 2;
 
+    /**
+     * Known Hypixel SkyBlock island keys (HM API {@code mode} values), always offered in the island selector
+     * alongside any additional islands the player has visited or configured overrides for.
+     */
+    public static final List<String> KNOWN_ISLANDS = List.of(
+            "dynamic",
+            "hub",
+            "garden",
+            "farming_1",
+            "foraging_1",
+            "foraging_2",
+            "fishing_1",
+            "combat_1",
+            "combat_3",
+            "crimson_isle",
+            "mining_1",
+            "mining_2",
+            "mining_3",
+            "crystal_hollows",
+            "mineshaft",
+            "winter",
+            "dungeon_hub",
+            "dungeon",
+            "kuudra",
+            "rift",
+            "dark_auction"
+    );
+
     private final Path file;
     private final SortedMap<String, String> islands = new TreeMap<>();
     private boolean writable = true;

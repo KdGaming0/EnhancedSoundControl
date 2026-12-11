@@ -5,6 +5,7 @@ import com.daqem.uilib.gui.widget.ButtonWidget;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
+import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPreview;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundEntry;
@@ -97,6 +98,11 @@ public class SoundMenuScreen extends AbstractScreen {
         int listHeight = this.height - MARGIN - CARD_PADDING - listTop;
         double previousScroll = this.list != null ? this.list.scrollAmount() : 0;
         dropdowns.clear();
+        this.builtOnSkyBlock = EnhancedSoundControl.ISLANDS.onSkyBlock();
+        if (!builtOnSkyBlock) {
+            state.clearSelectedIslands();
+            state.setSkyBlockMusic(false);
+        }
 
         addHeaderButtons();
         ResetAllButton resetAll = new ResetAllButton(innerX + innerWidth, TABS_TOP, ViewTabButton.HEIGHT,
@@ -111,11 +117,18 @@ public class SoundMenuScreen extends AbstractScreen {
                 .onPick(state::setSort)
                 .summary(() -> sortName(state.sort()))
                 .build(0, FILTER_TOP, 0);
-        Dropdown<SoundSource> categories = Dropdown.<SoundSource>builder(
+        List<CategoryOption> categoryOptions = new ArrayList<>(SoundSource.values().length + 1);
+        if (builtOnSkyBlock) {
+            categoryOptions.add(CategoryOption.SKYBLOCK_MUSIC);
+        }
+        for (SoundSource source : SoundSource.values()) {
+            categoryOptions.add(new CategoryOption.Source(source));
+        }
+        Dropdown<CategoryOption> categories = Dropdown.<CategoryOption>builder(
                         Component.translatable("enhancedsoundcontrol.menu.category"))
-                .options(List.of(SoundSource.values()), SoundMenuScreen::categoryName)
-                .selected(category -> state.categories().contains(category))
-                .onPick(state::toggleCategory)
+                .options(categoryOptions, SoundMenuScreen::categoryOptionName)
+                .selected(this::isCategoryOptionSelected)
+                .onPick(this::toggleCategoryOption)
                 .clearOption(Component.translatable("enhancedsoundcontrol.menu.category.all"), state::clearCategories)
                 .summary(this::categorySummary)
                 .multiSelect()
@@ -162,10 +175,6 @@ public class SoundMenuScreen extends AbstractScreen {
         refreshList(NO_MOUSE, NO_MOUSE);
         this.list.setScrollAmount(previousScroll);
 
-        this.builtOnSkyBlock = EnhancedSoundControl.ISLANDS.onSkyBlock();
-        if (!builtOnSkyBlock) {
-            state.setScope(SoundScope.EVERYWHERE); // islands can't be picked off SkyBlock
-        }
         int detailHeight = this.height - CARD_TOP - MARGIN;
         this.detail = new SoundDetailPanel(0, 0, columnWidth, detailHeight, state, catalog, builtOnSkyBlock);
         this.detailScroll = new ThinScrollContainer(columnWidth, detailHeight);
@@ -378,21 +387,48 @@ public class SoundMenuScreen extends AbstractScreen {
         return Component.translatable("enhancedsoundcontrol.menu.category." + category.getName());
     }
 
+    private static Component categoryOptionName(CategoryOption option) {
+        return switch (option) {
+            case CategoryOption.SkyBlockMusic ignored ->
+                    Component.translatable("enhancedsoundcontrol.menu.category.skyblock_music");
+            case CategoryOption.Source(SoundSource source) -> categoryName(source);
+        };
+    }
+
+    private boolean isCategoryOptionSelected(CategoryOption option) {
+        return switch (option) {
+            case CategoryOption.SkyBlockMusic ignored -> state.skyBlockMusic();
+            case CategoryOption.Source(SoundSource source) -> state.categories().contains(source);
+        };
+    }
+
+    private void toggleCategoryOption(CategoryOption option) {
+        switch (option) {
+            case CategoryOption.SkyBlockMusic ignored -> state.toggleSkyBlockMusic();
+            case CategoryOption.Source(SoundSource source) -> state.toggleCategory(source);
+        }
+    }
+
     /**
      * "All categories", one name, two names, or "3 categories".
      */
     private Component categorySummary() {
         Set<SoundSource> picked = state.categories();
-        if (picked.isEmpty()) {
+        boolean sbMusic = state.skyBlockMusic();
+        int count = picked.size() + (sbMusic ? 1 : 0);
+        if (count == 0) {
             return Component.translatable("enhancedsoundcontrol.menu.category.all");
         }
-        if (picked.size() > 2) {
-            return Component.translatable("enhancedsoundcontrol.menu.category.count", picked.size());
+        if (count > 2) {
+            return Component.translatable("enhancedsoundcontrol.menu.category.count", count);
         }
-        List<SoundSource> ordered = Stream.of(SoundSource.values()).filter(picked::contains).toList();
-        Component first = categoryName(ordered.getFirst());
-        return ordered.size() == 1 ? first
-                : Component.translatable("enhancedsoundcontrol.menu.category.pair", first, categoryName(ordered.get(1)));
+        List<Component> names = new ArrayList<>(2);
+        if (sbMusic) {
+            names.add(Component.translatable("enhancedsoundcontrol.menu.category.skyblock_music"));
+        }
+        Stream.of(SoundSource.values()).filter(picked::contains).map(SoundMenuScreen::categoryName).forEach(names::add);
+        return names.size() == 1 ? names.getFirst()
+                : Component.translatable("enhancedsoundcontrol.menu.category.pair", names.getFirst(), names.get(1));
     }
 
     /**
@@ -406,7 +442,7 @@ public class SoundMenuScreen extends AbstractScreen {
      */
     private void refreshList(int mouseX, int mouseY) {
         ListFilter filter = new ListFilter(state.view(), state.sort(), state.mode(), state.query(),
-                Set.copyOf(state.categories()));
+                Set.copyOf(state.categories()), state.skyBlockMusic());
         boolean followsSettings = filter.view() == SoundView.EDITED || filter.sort().usesSettings();
         boolean followsPlays = filter.view() == SoundView.RECENT || filter.sort().usesPlays();
         SoundSettings settings = followsSettings ? SOUND_SETTINGS.snapshot() : null;
@@ -433,7 +469,7 @@ public class SoundMenuScreen extends AbstractScreen {
         Comparator<CatalogEntry> order = filter.sort().comparator(PLAY_LOG,
                 SOUND_SETTINGS.edited(filter.mode()).keySet(), Minecraft.getInstance().player);
         list.setRows(source.stream()
-                .filter(row -> row.inAnyCategory(filter.categories()) && row.matches(search))
+                .filter(row -> matchesCategoryFilter(row, filter) && row.matches(search))
                 .sorted(Comparator.comparing(SoundRow::entry, order))
                 .toList());
         list.setScrollAmount(filterChanged && !firstBuild ? 0 : list.scrollAmount());
@@ -576,7 +612,7 @@ public class SoundMenuScreen extends AbstractScreen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         for (Dropdown<?> dropdown : dropdowns) {
             if (dropdown.isOverPopup(mouseX, mouseY)) {
-                return true;
+                return dropdown.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             }
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -601,11 +637,31 @@ public class SoundMenuScreen extends AbstractScreen {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private static boolean matchesCategoryFilter(SoundRow row, ListFilter filter) {
+        if (filter.categories().isEmpty() && !filter.skyBlockMusic()) {
+            return true;
+        }
+        if (filter.skyBlockMusic() && SoundIds.isSkyBlockMusic(row.entry().id())) {
+            return true;
+        }
+        return !filter.categories().isEmpty() && row.inAnyCategory(filter.categories());
+    }
+
     /**
      * What the list was built for; compared each frame to decide whether to rebuild it.
      */
     private record ListFilter(SoundView view, SoundSort sort, SoundMode mode, String query,
-                              Set<SoundSource> categories) {
+                              Set<SoundSource> categories, boolean skyBlockMusic) {
+    }
+
+    private sealed interface CategoryOption {
+        SkyBlockMusic SKYBLOCK_MUSIC = new SkyBlockMusic();
+
+        record SkyBlockMusic() implements CategoryOption {
+        }
+
+        record Source(SoundSource source) implements CategoryOption {
+        }
     }
 
     /**

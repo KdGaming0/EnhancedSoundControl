@@ -40,6 +40,8 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
     private static final int PADDING_X = 4;
     private static final int CHECKBOX_SIZE = 7;
     private static final int ARROW_WIDTH = 5;
+    private static final int POPUP_MARGIN = 4;
+    private static final int SCROLLBAR_WIDTH = 2;
 
 
     /**
@@ -59,6 +61,10 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
      * Keyboard highlight within the popup rows, or -1.
      */
     private int highlighted = -1;
+    /**
+     * First visible row when the popup has more rows than fit on screen.
+     */
+    private int scrollOffset;
 
     private Dropdown(Builder<T> builder, int x, int y, int width) {
         super(x, y, width, HEIGHT, builder.title);
@@ -83,6 +89,7 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
     public void close() {
         open = false;
         highlighted = -1;
+        scrollOffset = 0;
     }
 
     private void toggleOpen() {
@@ -97,15 +104,39 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         return options.get().size() + (clearLabel != null ? 1 : 0);
     }
 
-    private int popupHeight() {
-        return rowCount() * OPTION_HEIGHT + 2;
+    private record PopupBounds(int top, int height, int visibleRows) {
     }
 
-    private int popupTop() {
+    private PopupBounds popupBounds() {
+        int totalRows = rowCount();
+        int fullHeight = totalRows * OPTION_HEIGHT + 2;
         int below = getY() + getHeight();
         Minecraft minecraft = Minecraft.getInstance();
         int screenHeight = minecraft.gui.screen() != null ? minecraft.gui.screen().height : Integer.MAX_VALUE;
-        return below + popupHeight() <= screenHeight ? below : getY() - popupHeight();
+        int spaceBelow = Math.max(0, screenHeight - below - POPUP_MARGIN);
+        int spaceAbove = Math.max(0, getY() - POPUP_MARGIN);
+        if (fullHeight <= spaceBelow) {
+            return new PopupBounds(below, fullHeight, totalRows);
+        }
+        if (fullHeight <= spaceAbove) {
+            return new PopupBounds(getY() - fullHeight, fullHeight, totalRows);
+        }
+        boolean openBelow = spaceBelow >= spaceAbove;
+        int available = openBelow ? spaceBelow : spaceAbove;
+        int visibleRows = Math.min(totalRows, Math.max(1, (available - 2) / OPTION_HEIGHT));
+        int height = visibleRows * OPTION_HEIGHT + 2;
+        int top = openBelow ? below : getY() - height;
+        return new PopupBounds(top, height, visibleRows);
+    }
+
+    private int maxScroll(PopupBounds bounds) {
+        return Math.max(0, rowCount() - bounds.visibleRows());
+    }
+
+    private int clampedScroll(PopupBounds bounds) {
+        int clamped = Math.clamp(scrollOffset, 0, maxScroll(bounds));
+        scrollOffset = clamped;
+        return clamped;
     }
 
     private boolean isOverBox(double mouseX, double mouseY) {
@@ -117,11 +148,16 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
     }
 
     private int rowAt(double mouseX, double mouseY) {
-        int top = popupTop();
-        if (mouseX < getX() || mouseX >= getX() + getWidth() || mouseY < top || mouseY >= top + popupHeight()) {
+        PopupBounds bounds = popupBounds();
+        if (mouseX < getX() || mouseX >= getX() + getWidth()
+                || mouseY < bounds.top() || mouseY >= bounds.top() + bounds.height()) {
             return -2;
         }
-        int row = (int) (mouseY - top - 1) / OPTION_HEIGHT;
+        int visibleIndex = (int) (mouseY - bounds.top() - 1) / OPTION_HEIGHT;
+        if (visibleIndex < 0 || visibleIndex >= bounds.visibleRows()) {
+            return -1;
+        }
+        int row = clampedScroll(bounds) + visibleIndex;
         return row >= 0 && row < rowCount() ? row : -1;
     }
 
@@ -189,7 +225,16 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return isOverPopup(mouseX, mouseY);
+        if (!isOverPopup(mouseX, mouseY)) {
+            return false;
+        }
+        PopupBounds bounds = popupBounds();
+        int max = maxScroll(bounds);
+        if (max > 0 && scrollY != 0) {
+            int delta = scrollY > 0 ? -1 : 1;
+            scrollOffset = Math.clamp(scrollOffset + delta, 0, max);
+        }
+        return true;
     }
 
     @Override
@@ -220,6 +265,13 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
             highlighted = highlighted < 0
                     ? (event.isDown() ? 0 : count - 1)
                     : Math.floorMod(highlighted + (event.isDown() ? 1 : -1), count);
+            PopupBounds bounds = popupBounds();
+            if (highlighted < scrollOffset) {
+                scrollOffset = highlighted;
+            } else if (highlighted >= scrollOffset + bounds.visibleRows()) {
+                scrollOffset = highlighted - bounds.visibleRows() + 1;
+            }
+            clampedScroll(bounds);
             return true;
         }
         if ((event.isSelection() || event.isConfirmation()) && highlighted >= 0) {
@@ -288,15 +340,22 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         }
         Font font = Minecraft.getInstance().font;
         int x = getX();
-        int top = popupTop();
+        PopupBounds bounds = popupBounds();
+        int top = bounds.top();
         int right = x + getWidth();
+        int totalRows = rowCount();
+        int visibleRows = bounds.visibleRows();
+        int max = maxScroll(bounds);
+        int offset = clampedScroll(bounds);
+        int textRight = right - PADDING_X - (max > 0 ? SCROLLBAR_WIDTH + 2 : 0);
 
-        graphics.fill(x, top, right, top + popupHeight(), Palette.TEXT);
-        graphics.fill(x + 1, top + 1, right - 1, top + popupHeight() - 1, Palette.POPUP);
+        graphics.fill(x, top, right, top + bounds.height(), Palette.TEXT);
+        graphics.fill(x + 1, top + 1, right - 1, top + bounds.height() - 1, Palette.POPUP);
 
         int hoveredRow = rowAt(mouseX, mouseY);
-        for (int row = 0; row < rowCount(); row++) {
-            int rowY = top + 1 + row * OPTION_HEIGHT;
+        for (int i = 0; i < visibleRows; i++) {
+            int row = offset + i;
+            int rowY = top + 1 + i * OPTION_HEIGHT;
             boolean selected = isRowSelected(row);
             if (row == hoveredRow || row == highlighted) {
                 graphics.fill(x + 1, rowY, right - 1, rowY + OPTION_HEIGHT, Palette.SELECTED);
@@ -314,9 +373,18 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
                 graphics.fill(x + 1, rowY, x + 3, rowY + OPTION_HEIGHT, Palette.ACCENT);
             }
 
-            graphics.text(font, Text.ellipsize(font, rowLabel(row).getString(), right - PADDING_X - textX),
+            graphics.text(font, Text.ellipsize(font, rowLabel(row).getString(), textRight - textX),
                     textX, rowY + (OPTION_HEIGHT - font.lineHeight) / 2 + 1,
                     selected ? Palette.TEXT : Palette.TEXT_SECONDARY, false);
+        }
+
+        if (max > 0) {
+            int trackTop = top + 1;
+            int trackHeight = bounds.height() - 2;
+            int thumbHeight = Math.max(8, trackHeight * visibleRows / totalRows);
+            int thumbTop = trackTop + (trackHeight - thumbHeight) * offset / max;
+            graphics.fill(right - 1 - SCROLLBAR_WIDTH, thumbTop, right - 1, thumbTop + thumbHeight,
+                    Palette.SCROLL_THUMB);
         }
     }
 

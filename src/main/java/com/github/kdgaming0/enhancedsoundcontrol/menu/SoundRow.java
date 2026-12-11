@@ -64,6 +64,7 @@ public class SoundRow extends AbstractComponent {
     private static final int DOT_SIZE = 3;
     private static final int PADDING_X = 4;
     private static final int GAP = 6;
+    private static final int FIELD_GAP = 8;
     private static final int PILL_GAP = 3;
     private static final int LINE_1_Y = 4;
     private static final int LINE_2_Y = 14;
@@ -83,6 +84,7 @@ public class SoundRow extends AbstractComponent {
     private final boolean showsId;
     private final String category;
     private @Nullable FormattedCharSequence categoryText; // made when first drawn: most rows never are
+    private int categoryWidth = -1;
     private final String searchText;
 
     private @Nullable Layout layout;
@@ -131,16 +133,30 @@ public class SoundRow extends AbstractComponent {
      */
     private static final Map<Set<SoundSource>, String> CATEGORY_LABELS = new HashMap<>();
     private static @Nullable Language labelLanguage;
+    private static @Nullable FormattedCharSequence categoryPrefix;
+    private static @Nullable FormattedCharSequence idPrefix;
+
+    private static void syncLanguage() {
+        Language language = Language.getInstance();
+        if (language != labelLanguage) {
+            labelLanguage = language;
+            CATEGORY_LABELS.clear();
+            categoryPrefix = boldLabel("enhancedsoundcontrol.menu.list.category_label");
+            idPrefix = boldLabel("enhancedsoundcontrol.menu.list.id_label");
+        }
+    }
+
+    private static FormattedCharSequence boldLabel(String key) {
+        return Component.translatable(key)
+                .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)))
+                .getVisualOrderText();
+    }
 
     /**
      * The first category in vanilla's order, with "+1" etc. when the sound plays in more.
      */
     static String categoryLabel(Set<SoundSource> categories) {
-        Language language = Language.getInstance();
-        if (language != labelLanguage) {
-            labelLanguage = language;
-            CATEGORY_LABELS.clear();
-        }
+        syncLanguage();
         return CATEGORY_LABELS.computeIfAbsent(Set.copyOf(categories), SoundRow::makeCategoryLabel);
     }
 
@@ -240,13 +256,17 @@ public class SoundRow extends AbstractComponent {
         drawBadges(graphics, font, layout.badges, left + layout.nameWidth + GAP, line1);
 
         int line2 = y + LINE_2_Y;
+        syncLanguage();
         if (categoryText == null) {
-            categoryText = visualOrder(category);
+            categoryText = category.isEmpty() ? FormattedCharSequence.EMPTY
+                    : FormattedCharSequence.composite(categoryPrefix,
+                    Component.literal(category).withColor(Palette.rgb(Palette.TEXT_MUTED)).getVisualOrderText());
+            categoryWidth = font.width(categoryText);
         }
-        graphics.text(font, categoryText, left, line2, Palette.TEXT_MUTED, false);
+        graphics.text(font, categoryText, left, line2, Palette.TEXT, false);
         graphics.text(font, layout.whereText, textRight - layout.whereWidth, line2, Palette.TEXT_MUTED, false);
-        if (showsId) {
-            graphics.text(font, layout.idText, layout.idLeft + left, line2, Palette.TEXT_FAINT, false);
+        if (showsId && layout.idText != FormattedCharSequence.EMPTY) {
+            graphics.text(font, layout.idText, layout.idLeft + left, line2, Palette.TEXT, false);
         }
 
         boolean overReset = resetButton != null && mouseX >= textRight;
@@ -285,23 +305,34 @@ public class SoundRow extends AbstractComponent {
         String shownName = Text.ellipsize(font, name, Math.max(0, nameWidth));
         cut |= !shownName.equals(name);
 
-        // Line 2: category, id, and where it played on the right. The id gives way first.
-        int categoryWidth = font.width(category);
-        int idLeft = categoryWidth + (categoryWidth > 0 ? GAP : 0);
-        int keptLeft = idLeft + (showsId ? MIN_ID_WIDTH : 0);
+        // Line 2: "Category: <cat>"  "Sound ID: <id>"  and where it played on the right. The id gives way first.
+        syncLanguage();
+        if (categoryText == null) {
+            categoryText = category.isEmpty() ? FormattedCharSequence.EMPTY
+                    : FormattedCharSequence.composite(categoryPrefix,
+                    Component.literal(category).withColor(Palette.rgb(Palette.TEXT_MUTED)).getVisualOrderText());
+            categoryWidth = font.width(categoryText);
+        }
+        int idLeft = categoryWidth + (categoryWidth > 0 ? FIELD_GAP : 0);
+        int idPrefixWidth = showsId ? font.width(idPrefix) : 0;
+        int keptLeft = idLeft + (showsId ? idPrefixWidth + MIN_ID_WIDTH : 0);
         String fittedWhere = Text.ellipsize(font, where, Math.max(0, textWidth - keptLeft - GAP));
         cut |= !fittedWhere.equals(where);
         int whereWidth = font.width(fittedWhere);
-        String shownId = "";
+        FormattedCharSequence idText = FormattedCharSequence.EMPTY;
         if (showsId) {
-            int idWidth = textWidth - whereWidth - (whereWidth > 0 ? GAP : 0) - idLeft;
-            shownId = Text.ellipsize(font, id, Math.max(0, idWidth));
+            int idValueWidth = textWidth - whereWidth - (whereWidth > 0 ? GAP : 0) - idLeft - idPrefixWidth;
+            String shownId = Text.ellipsize(font, id, Math.max(0, idValueWidth));
             cut |= !shownId.equals(id);
+            if (!shownId.isEmpty()) {
+                idText = FormattedCharSequence.composite(idPrefix,
+                        Component.literal(shownId).withColor(Palette.rgb(Palette.TEXT_MUTED)).getVisualOrderText());
+            }
         }
 
         Layout fresh = new Layout(when, where, rowBadges, textWidth, visualOrder(fittedWhen), whenWidth,
                 visualOrder(shownName), font.width(shownName), shownBadges, badgesCut, visualOrder(fittedWhere),
-                whereWidth, visualOrder(shownId), idLeft, cut);
+                whereWidth, idText, idLeft, cut);
         this.layout = fresh;
         return fresh;
     }
@@ -360,15 +391,24 @@ public class SoundRow extends AbstractComponent {
      * The hover tooltip with everything the row cut, whole.
      */
     private List<Component> tooltipFor(Layout layout) {
-        List<Component> lines = new ArrayList<>(4);
+        List<Component> lines = new ArrayList<>(5);
         lines.add(Component.literal(name));
         if (layout.badgesCut) {
             StringJoiner all = new StringJoiner(" ");
             layout.fullBadges.forEach(badge -> all.add(badge.text()));
             lines.add(Component.literal(all.toString()).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
         }
+        if (!category.isEmpty()) {
+            lines.add(Component.translatable("enhancedsoundcontrol.menu.list.category_label")
+                    .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)))
+                    .append(Component.literal(category).withStyle(style -> style.withBold(false)
+                            .withColor(Palette.rgb(Palette.TEXT_MUTED)))));
+        }
         if (showsId) {
-            lines.add(Component.literal(id).withColor(Palette.rgb(Palette.TEXT_MUTED)));
+            lines.add(Component.translatable("enhancedsoundcontrol.menu.list.id_label")
+                    .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)))
+                    .append(Component.literal(id).withStyle(style -> style.withBold(false)
+                            .withColor(Palette.rgb(Palette.TEXT_MUTED)))));
         }
         String heardLine = PlayDescription.join(layout.fullWhen, layout.fullWhere);
         if (!heardLine.isEmpty()) {

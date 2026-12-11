@@ -20,7 +20,7 @@ public final class Platform {
     //? if fabric {
     public static final boolean SKYBLOCK = true;
     //?} else
-    /*public static final boolean SKYBLOCK = false;*/
+    //public static final boolean SKYBLOCK = false;
 
     private Platform() {
     }
@@ -29,6 +29,6 @@ public final class Platform {
         //? if fabric {
         return FabricLoader.getInstance().getConfigDir();
         //?} else
-        /*return FMLPaths.CONFIGDIR.get();*/
+        //return FMLPaths.CONFIGDIR.get();
     }
 }

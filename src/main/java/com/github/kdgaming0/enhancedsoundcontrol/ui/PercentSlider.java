@@ -24,6 +24,11 @@ import java.util.function.IntSupplier;
 public class PercentSlider extends AbstractSliderButton implements IWidget {
 
     /**
+     * Returned by {@code read} when editing multiple scopes whose values disagree.
+     */
+    public static final int MIXED = -1;
+
+    /**
      * Vanilla's inset of the value range from each side (half its 8px handle).
      */
     private static final int INSET = 4;
@@ -39,9 +44,10 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     private final IntConsumer write;
 
     /**
-     * The percent on display; MIN_VALUE until the first frame reads the real value.
+     * The percent on display; MIN_VALUE until the first frame reads the real value, or {@link #MIXED}.
      */
     private int shown = Integer.MIN_VALUE;
+    private boolean mixed;
     private boolean held;
 
     /**
@@ -61,12 +67,20 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
 
     private void show(int percent) {
         shown = percent;
-        value = (double) percent / max;
+        mixed = percent == MIXED;
+        value = mixed ? (mark >= 0 ? (double) mark / max : 0.5) : (double) percent / max;
         updateMessage();
     }
 
     private int percentOf(double sliderValue) {
         return (int) Math.round(sliderValue * max);
+    }
+
+    /**
+     * Whether the slider is currently displaying a mixed multi-scope state (before being dragged).
+     */
+    public boolean isMixed() {
+        return mixed;
     }
 
     /**
@@ -98,8 +112,12 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
         int trackTop = centerY - TRACK_HEIGHT / 2;
         int handleX = left + (int) Math.round(value * (right - left));
 
-        graphics.fill(left, trackTop, handleX, trackTop + TRACK_HEIGHT, Palette.ACCENT);
-        graphics.fill(handleX, trackTop, right, trackTop + TRACK_HEIGHT, Palette.TRACK);
+        if (mixed) {
+            graphics.fill(left, trackTop, right, trackTop + TRACK_HEIGHT, Palette.TRACK);
+        } else {
+            graphics.fill(left, trackTop, handleX, trackTop + TRACK_HEIGHT, Palette.ACCENT);
+            graphics.fill(handleX, trackTop, right, trackTop + TRACK_HEIGHT, Palette.TRACK);
+        }
         if (mark >= 0) {
             int markX = left + (int) Math.round((double) mark / max * (right - left));
             graphics.fill(markX, centerY - MARK_HEIGHT / 2, markX + 1, centerY + MARK_HEIGHT / 2, Palette.TEXT_FAINT);
@@ -110,19 +128,22 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
         if (isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard()) {
             graphics.outline(handleLeft - 1, handleTop - 1, HANDLE_WIDTH + 2, HANDLE_HEIGHT + 2, Palette.ACCENT);
         }
-        graphics.fill(handleLeft, handleTop, handleLeft + HANDLE_WIDTH, handleTop + HANDLE_HEIGHT,
-                held || isHovered() ? Palette.TEXT : Palette.TEXT_SECONDARY);
+        int handleColor = held || isHovered() ? Palette.TEXT : mixed ? Palette.TEXT_MUTED : Palette.TEXT_SECONDARY;
+        graphics.fill(handleLeft, handleTop, handleLeft + HANDLE_WIDTH, handleTop + HANDLE_HEIGHT, handleColor);
     }
 
     @Override
     protected void updateMessage() {
-        setMessage(Component.translatable(labelKey, percentOf(value)));
+        setMessage(mixed
+                ? Component.translatable(labelKey + ".mixed")
+                : Component.translatable(labelKey, percentOf(value)));
     }
 
     @Override
     protected void applyValue() {
         int percent = percentOf(value);
-        if (percent != shown) {
+        if (mixed || percent != shown) {
+            mixed = false;
             shown = percent;
             write.accept(percent);
         }
