@@ -2,12 +2,7 @@ package com.github.kdgaming0.enhancedsoundcontrol.finder;
 
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.Palette;
-//? if fabric {
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-//?} else
-//import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,6 +18,13 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
+
+//? if fabric {
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+//?} else
+//import net.neoforged.neoforge.client.gui.GuiLayer;
+//? if <26.4
+import net.minecraft.client.DeltaTracker;
 
 /**
  * Draws {@link SoundFinder}'s markers on the HUD: each world position is projected onto the screen, so
@@ -57,16 +59,30 @@ public final class FinderHud implements HudElement {
         this.finder = finder;
     }
 
-    //? if neoforge {
+    //? if neoforge && <26.4 {
     /*@Override
     public void render(@NonNull GuiGraphicsExtractor graphics, @NonNull DeltaTracker deltaTracker) {
-        extractRenderState(graphics, deltaTracker);
+        extractRenderState(graphics);
     }
     *///?}
 
-    //? if fabric
+    //? if neoforge && >=26.4 {
+    /*@Override
+    public void render(@NonNull GuiGraphicsExtractor graphics) {
+        extractRenderState(graphics);
+    }
+    *///?}
+
+    //? if fabric && <26.4 {
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, @NonNull DeltaTracker deltaTracker) {
+        extractRenderState(graphics);
+    }
+    //?}
+
+    //? if fabric && >=26.4
+    //@Override
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
         if (!finder.hasTarget()) {
             return;
         }

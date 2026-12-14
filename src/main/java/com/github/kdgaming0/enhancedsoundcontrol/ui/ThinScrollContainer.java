@@ -29,14 +29,27 @@ public class ThinScrollContainer extends ScrollContainerWidget {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                             float partialTick) {
         graphics.nextStratum();
         super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
     }
+    //?} else {
+    /*protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
+        graphics.nextStratum();
+        super.extractWidgetRenderState(graphics);
+    }
+    *///?}
 
     @Override
+            //? if <26.4 {
     protected void extractScrollbar(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        //?} else {
+    /*protected void extractScrollbar(@NotNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    *///?}
         if (!scrollable()) {
             return;
         }

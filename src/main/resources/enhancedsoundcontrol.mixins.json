@@ -3,6 +3,7 @@
   "package": "com.github.kdgaming0.enhancedsoundcontrol.mixin",
   "compatibilityLevel": "${java}",
   "client": [
+    "AutoCommandMixin",
     "ChannelMixin",
     "SoundEngineMixin",
     "SubtitleOverlayMixin"

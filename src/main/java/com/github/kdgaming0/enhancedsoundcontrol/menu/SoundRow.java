@@ -16,20 +16,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.StringJoiner;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -183,7 +177,10 @@ public class SoundRow extends AbstractComponent {
      */
     void leaveView() {
         if (resetButton != null) {
+            //? if <26.4 {
             resetButton.visible = false;
+            //?} else
+            //resetButton.setVisible(false);
         }
     }
 
@@ -215,7 +212,10 @@ public class SoundRow extends AbstractComponent {
                                    int parentWidth, int parentHeight) {
         boolean inView = getY() + getHeight() > 0 && getY() < parentHeight;
         if (resetButton != null) {
+            //? if <26.4 {
             resetButton.visible = inView;
+            //?} else
+            //resetButton.setVisible(inView);
         }
         if (!inView) {
             return;

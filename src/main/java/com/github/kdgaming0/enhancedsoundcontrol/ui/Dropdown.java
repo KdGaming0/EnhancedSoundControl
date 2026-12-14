@@ -308,13 +308,15 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                             float partialTick) {
+        //?} else
+        //protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
         Font font = Minecraft.getInstance().font;
         int x = getX();
         int y = getY();
         int right = x + getWidth();
-        int bottom = y + getHeight();
 
         frame(graphics, x, y, getWidth(), getHeight(), open || isHoveredOrFocused());
 
@@ -398,8 +400,8 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         private final Component title;
         private Supplier<List<T>> options = List::of;
         private Function<T, Component> optionLabel = option -> Component.literal(String.valueOf(option));
-        private Predicate<T> isSelected = option -> false;
-        private Consumer<T> onPick = option -> {
+        private Predicate<T> isSelected = _ -> false;
+        private Consumer<T> onPick = _ -> {
         };
         private Supplier<Component> summary = Component::empty;
         private boolean multiSelect;

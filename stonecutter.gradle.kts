@@ -26,9 +26,16 @@ stonecutter parameters {
         // 26.2 split the HUD out of Gui: mc.gui is the screen manager, mc.gui.hud the HUD.
         replace("mc.gui.getChat()", "mc.gui.hud.getChat()")
     }
+
+    replacements.string(eval(node.metadata.version, ">=26.4")) {
+        replace("import net.minecraft.client.renderer.RenderPipelines;", "import net.minecraft.client.gui.GuiPipeline;")
+        replace("RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED")
+        replace("isHoveredOrFocused()", "isHighlighted()")
+        replace("GuiLayer", "HudLayer")
+    }
 }
 
-val releaseVersions = listOf("26.1", "26.2", "26.3").flatMap { listOf("$it-fabric", "$it-neoforge") }
+val releaseVersions = listOf("26.1", "26.2", "26.3", "26.4").flatMap { listOf("$it-fabric", "$it-neoforge") }
 
 stonecutter tasks {
     order("publishMods")

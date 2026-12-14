@@ -1,6 +1,10 @@
 package com.github.kdgaming0.enhancedsoundcontrol.island;
 
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundScope;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
+
 //? if fabric {
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.azureaaron.hmapi.events.HypixelPacketEvents;
@@ -9,9 +13,6 @@ import net.azureaaron.hmapi.network.packet.s2c.HypixelS2CPacket;
 import net.azureaaron.hmapi.network.packet.v1.s2c.LocationUpdateS2CPacket;
 import java.util.Map;
 //?}
-import org.jetbrains.annotations.Nullable;
-
-import java.util.Optional;
 
 /**
  * Which SkyBlock island the player is on, from the Hypixel Mod API's location updates (sent on every

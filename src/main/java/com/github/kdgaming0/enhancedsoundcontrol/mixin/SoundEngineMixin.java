@@ -11,7 +11,6 @@ import net.minecraft.client.Options;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -45,9 +44,14 @@ public abstract class SoundEngineMixin {
     private Object2FloatMap<SoundSource> gainBySource;
 
     @WrapOperation(
+            //? if neoforge && >=26.3 {
+            /*method = {"playWithoutEvent", "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F"},
+            *///?} else {
             method = {"play", "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F"},
+            //?}
             at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
+                    target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"),
+            require = 2)
     private float enhancedsoundcontrol$applyTweak(SoundEngine engine, float volume, SoundSource source,
                                                   Operation<Float> vanilla,
                                                   @Local(argsOnly = true, name = "instance") SoundInstance instance) {
@@ -70,10 +74,10 @@ public abstract class SoundEngineMixin {
     @Unique
     private float enhancedsoundcontrol$listedBase(SoundEngine engine, float volume, SoundSource source,
                                                   Operation<Float> vanilla) {
-        float own = Mth.clamp(volume, 0.0F, 1.0F) * gainBySource.getFloat(source);
+        float own = Math.clamp(volume, 0.0F, 1.0F) * gainBySource.getFloat(source);
         return switch (ModConfig.listedVolumeBase) {
             case VANILLA_SLIDERS -> vanilla.call(engine, volume, source);
-            case MASTER_ONLY -> own * Mth.clamp(options.getFinalSoundSourceVolume(SoundSource.MASTER), 0.0F, 1.0F);
+            case MASTER_ONLY -> own * Math.clamp(options.getFinalSoundSourceVolume(SoundSource.MASTER), 0.0F, 1.0F);
             case NONE -> own;
         };
     }

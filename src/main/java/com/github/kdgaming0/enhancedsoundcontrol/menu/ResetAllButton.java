@@ -28,7 +28,7 @@ public class ResetAllButton extends ButtonWidget {
 
     public ResetAllButton(int right, int y, int height, Component message, BooleanSupplier canReset,
                           Runnable press) {
-        super(right - widthFor(message), y, widthFor(message), height, message, button -> press.run());
+        super(right - widthFor(message), y, widthFor(message), height, message, _ -> press.run());
         this.canReset = canReset;
     }
 
@@ -37,7 +37,10 @@ public class ResetAllButton extends ButtonWidget {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else
+        //protected void extractContents(@NotNull GuiGraphicsExtractor graphics) {
         active = canReset.getAsBoolean();
         int color = !active ? Palette.TEXT_FAINT : isHoveredOrFocused() ? Palette.DANGER : Palette.TEXT_MUTED;
         Font font = Minecraft.getInstance().font;

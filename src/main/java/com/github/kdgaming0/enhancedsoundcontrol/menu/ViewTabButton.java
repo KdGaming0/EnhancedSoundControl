@@ -7,10 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.tabs.GridLayoutTab;
-//? if >=26.2 {
-import net.minecraft.client.gui.components.tabs.MenuTabBar;
-//?} else
-//import net.minecraft.client.gui.components.TabButton;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -18,6 +14,11 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Supplier;
+
+//? if >=26.2 {
+import net.minecraft.client.gui.components.tabs.MenuTabBar;
+//?} else
+//import net.minecraft.client.gui.components.TabButton;
 
 /**
  * A flat tab for one {@link SoundView}: text only, the selected tab underlined in white, a
@@ -43,15 +44,21 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
     private final ViewTab viewTab;
 
     public ViewTabButton(TabManager tabManager, ViewTab tab, int x, int y, int width) {
+        //? if <26.4 {
         super(tabManager, tab, width, HEIGHT);
+        //?} else
+        //super(tabManager, tab, width, HEIGHT, tab.getTabTitle());
         this.tabManager = tabManager;
         this.viewTab = tab;
         setPosition(x, y);
     }
 
     @Override
+            //? if <26.4 {
     public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
+                                         float partialTick) {
+        //?} else
+        //public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
         setMessage(viewTab.getTabTitle()); // the Edited count changes while the menu is open
         Font font = Minecraft.getInstance().font;
         boolean selected = isSelected();
@@ -102,7 +109,10 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
         private final Supplier<Component> title;
 
         public ViewTab(SoundView view, Supplier<Component> title) {
+            //? if <26.4 {
             super(title.get());
+            //?} else
+            //super();
             this.view = view;
             this.title = title;
         }
@@ -111,6 +121,7 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
             return view;
         }
 
+        //? if <26.4
         @Override
         public @NotNull Component getTabTitle() {
             return title.get();

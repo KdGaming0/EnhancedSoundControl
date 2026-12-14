@@ -33,7 +33,7 @@ public final class FabricEntrypoint implements ClientModInitializer {
         KeyMapping.Category.register(SoundMenu.CATEGORY.id());
         KeyMappingHelper.registerKeyMapping(SoundMenu.openKey());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
-                dispatcher.register(SoundControlCommand.<FabricClientCommandSource>create()));
+                dispatcher.register(SoundControlCommand.create()));
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, FinderHud.ID,
                 new FinderHud(EnhancedSoundControl.SOUND_FINDER));
     }

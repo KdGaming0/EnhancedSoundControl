@@ -11,6 +11,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
+//? if >=26.4
+//import org.lwjgl.sdl.SDLMouse;
+
 /**
  * A flat slider over whole percents, 0 to {@code max}: a thin track filled in the accent colour up to a
  * small handle, with an optional tick (e.g. at 100%). Its label and number are drawn by the owner beside
@@ -91,10 +94,17 @@ public class PercentSlider extends AbstractSliderButton implements IWidget {
     }
 
     @Override
+            //? if <26.4 {
     public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (held && !Minecraft.getInstance().mouseHandler.isLeftPressed()) {
             held = false;
         }
+        //?} else {
+    /*public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
+        if (held && (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) == 0) {
+            held = false;
+        }
+    *///?}
         if (!held) {
             int stored = read.getAsInt();
             if (stored != shown) {

@@ -27,13 +27,16 @@ public class ResetButton extends ButtonWidget {
 
     public ResetButton(int x, int y, Component narration, BooleanSupplier canReset, Supplier<Component> tooltip,
                        Runnable reset) {
-        super(x, y, SIZE, SIZE, narration, button -> reset.run());
+        super(x, y, SIZE, SIZE, narration, _ -> reset.run());
         this.canReset = canReset;
         this.tooltip = tooltip;
     }
 
     @Override
+            //? if <26.4 {
     protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else
+        //protected void extractContents(@NotNull GuiGraphicsExtractor graphics) {
         active = canReset.getAsBoolean();
         Component text = tooltip.get();
         if (!Objects.equals(text, shownTooltip)) {

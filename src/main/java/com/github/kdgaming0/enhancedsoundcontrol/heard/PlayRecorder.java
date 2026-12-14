@@ -8,7 +8,6 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
@@ -49,7 +48,10 @@ public final class PlayRecorder implements SoundEventListener {
     }
 
     @Override
+            //? if <26.4 {
     public void onPlaySound(@NotNull SoundInstance instance, @NotNull WeighedSoundEvents events, float range) {
+        //?} else
+        //public void onPlaySound(@NotNull SoundInstance instance, @NotNull WeighedSoundEvents events, float range, boolean soundEngineLoaded) {
         if (SoundPreview.isPreview(instance)) {
             return;
         }

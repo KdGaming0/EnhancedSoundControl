@@ -3,8 +3,8 @@ package com.github.kdgaming0.enhancedsoundcontrol.menu;
 import com.daqem.uilib.api.widget.IWidget;
 import com.daqem.uilib.gui.component.AbstractComponent;
 import com.daqem.uilib.gui.widget.ButtonWidget;
-import com.github.kdgaming0.enhancedsoundcontrol.Platform;
 import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
+import com.github.kdgaming0.enhancedsoundcontrol.Platform;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.CatalogEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundCatalog;
 import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
@@ -148,7 +148,7 @@ public class SoundDetailPanel extends AbstractComponent {
         this.playbackDividerY = sectionTop + SECTION_GAP;
         int sliderY = sectionContent(playbackDividerY);
         this.copyButton = new FlashTooltipButton(PADDING, buttonsY, copyWidth,
-                BUTTON_HEIGHT, COPY_ID, null, button -> copySelectedId());
+                BUTTON_HEIGHT, COPY_ID, null, _ -> copySelectedId());
         addSoundWidget(copyButton);
         FlashTooltipButton testButton = new FlashTooltipButton(PADDING + copyWidth + GAP, copyButton.getY(),
                 testWidth, BUTTON_HEIGHT, TEST,
@@ -161,7 +161,7 @@ public class SoundDetailPanel extends AbstractComponent {
         };
         addSoundWidget(testButton);
         this.showButton = new ButtonWidget(showX, showY, showWidth, BUTTON_HEIGHT, showLabel,
-                button -> showInWorld());
+                _ -> showInWorld());
         addSoundWidget(showButton);
 
         addTweakRow(sliderY, "volume", SoundTweak.MAX_VOLUME, VOLUME_MARK, SoundTweak::volume,
@@ -216,7 +216,7 @@ public class SoundDetailPanel extends AbstractComponent {
             int row = removeButtons.size();
             ButtonWidget remove = new ButtonWidget(contentRight() - width, overridesY + row * OVERRIDE_ROW,
                     width, BUTTON_HEIGHT, Component.translatable("enhancedsoundcontrol.menu.detail.remove"),
-                    button -> removeOverride(row));
+                    _ -> removeOverride(row));
             remove.setTooltip(REMOVE_TOOLTIP);
             removeButtons.add(remove);
             addWidget(remove);
@@ -438,7 +438,10 @@ public class SoundDetailPanel extends AbstractComponent {
         int viewTop = getParentY();
         int viewBottom = viewTop + parentHeight;
         for (AbstractWidget widget : soundWidgets) {
+            //? if <26.4 {
             widget.visible = selected != null && inView(widget, viewTop, viewBottom);
+            //?} else
+            //widget.setVisible(selected != null && inView(widget, viewTop, viewBottom));
         }
 
         Font font = Minecraft.getInstance().font;
@@ -447,7 +450,10 @@ public class SoundDetailPanel extends AbstractComponent {
         int textWidth = contentWidth();
 
         if (selected == null) {
+            //? if <26.4 {
             removeButtons.forEach(button -> button.visible = false);
+            //?} else
+            //removeButtons.forEach(button -> button.setVisible(false));
             extractEmptyState(graphics, font, getWidth() - 2 * PADDING, parentHeight);
             return;
         }
@@ -642,7 +648,10 @@ public class SoundDetailPanel extends AbstractComponent {
         ensureRemoveButtons(shownOverrides.size());
         for (int i = 0; i < removeButtons.size(); i++) {
             ButtonWidget remove = removeButtons.get(i);
+            //? if <26.4 {
             remove.visible = i < shownOverrides.size() && inView(remove, viewTop, viewBottom);
+            //?} else
+            //remove.setVisible(i < shownOverrides.size() && inView(remove, viewTop, viewBottom));
         }
         int top = getTotalY() + overridesY;
         if (shownOverrides.isEmpty()) {

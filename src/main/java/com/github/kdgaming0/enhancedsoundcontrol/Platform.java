@@ -1,12 +1,12 @@
 package com.github.kdgaming0.enhancedsoundcontrol;
 
+import java.nio.file.Path;
+
 //? if fabric {
 import net.fabricmc.loader.api.FabricLoader;
 //?} else {
 /*import net.neoforged.fml.loading.FMLPaths;
 *///?}
-
-import java.nio.file.Path;
 
 /**
  * What differs between Fabric and NeoForge outside their entry points ({@code loader} package).

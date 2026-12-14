@@ -38,11 +38,17 @@ public class FlashTooltipButton extends ButtonWidget {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else
+        //protected void extractContents(@NotNull GuiGraphicsExtractor graphics) {
         if (flashing && Util.getMillis() - flashedAt >= FLASH_MS) {
             flashing = false;
             setTooltip(normalTooltip);
         }
+        //? if <26.4 {
         super.extractContents(graphics, mouseX, mouseY, partialTick);
+        //?} else
+        //super.extractContents(graphics);
     }
 }

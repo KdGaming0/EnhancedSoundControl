@@ -13,12 +13,15 @@ public class CloseButton extends ButtonWidget {
     private static final int CROSS_SIZE = 7;
 
     public CloseButton(int x, int y, Component narration, Component tooltip, Runnable close) {
-        super(x, y, SIZE, SIZE, narration, button -> close.run());
+        super(x, y, SIZE, SIZE, narration, _ -> close.run());
         setTooltip(Tooltip.create(tooltip));
     }
 
     @Override
+            //? if <26.4 {
     protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else
+        //protected void extractContents(@NotNull GuiGraphicsExtractor graphics) {
         int color = isHoveredOrFocused() ? Palette.TEXT : Palette.TEXT_MUTED;
         int left = getX() + (SIZE - CROSS_SIZE) / 2;
         int top = getY() + (SIZE - CROSS_SIZE) / 2;

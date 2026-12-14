@@ -12,8 +12,8 @@
 - **Hide subtitles of muted sounds:** a new setting (off by default) that stops subtitles from showing sounds you've muted, or plays that Frequency skipped. Other mods still notice these sounds.
 - **Vanilla sliders affecting edited sounds:** a new setting for which of the vanilla volume sliders still affect sounds you've set a volume for: Master and the category sliders, Master only, or none.
 - A short chat message after you join a world shows how to open the sound menu (and, after updating, that the mod has changed). It stops once you've opened the menu.
-- Added support for Minecraft 26.3, alongside 26.1 and 26.2.
-- **NeoForge support:** the mod now also runs on NeoForge for Minecraft 26.1, 26.2 and 26.3. Everything works the same as on Fabric except the Hypixel SkyBlock island settings, which are Fabric-only.
+- Added support for Minecraft 26.3 and 26.4, alongside 26.1 and 26.2.
+- **NeoForge support:** the mod now also runs on NeoForge for Minecraft 26.1, 26.2, 26.3 and 26.4. Everything works the same as on Fabric except the Hypixel SkyBlock island settings, which are Fabric-only.
 
 ### Improvements
 - **Island overrides on Hypixel SkyBlock are easier to use:** instead of a separate island editor, pick one or more islands with checkboxes under **Editing:** in the sound's panel (or **Everywhere** to edit the default). The panel shows whether the selected islands use their own values, Everywhere values, or mixed values (with a tooltip explaining mixed sliders), and lists every island the sound has its own values on, each with its own **Remove** button.

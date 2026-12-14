@@ -19,8 +19,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SubtitleOverlayMixin {
 
     @Inject(method = "onPlaySound", at = @At("HEAD"), cancellable = true)
+            //? if <26.4 {
     private void enhancedsoundcontrol$hideSilent(SoundInstance sound, WeighedSoundEvents soundEvent, float range,
                                                  CallbackInfo ci) {
+        //?} else {
+    /*private void enhancedsoundcontrol$hideSilent(SoundInstance sound, WeighedSoundEvents soundEvent, float range,
+                                                 boolean soundEngineLoaded, CallbackInfo ci) {
+    *///?}
         if (ModConfig.hideMutedSubtitles && SoundPlayback.isSilent(sound)) {
             ci.cancel();
         }

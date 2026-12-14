@@ -135,7 +135,7 @@ Client-side only. Putting it on a server does nothing.
 
 Drop those and the [latest Enhanced Sound Control](https://modrinth.com/mod/enhanced-sound-control/versions) in your `mods` folder, and you are ready to play. MidnightLib (and HM API on Fabric) are included in the mod, so you don't need to download them.
 
-As of writing this, Enhanced Sound Control supports Minecraft 26.1, 26.2, and 26.3 for Fabric and NeoForge. All supported versions are on the [versions page](https://modrinth.com/mod/enhanced-sound-control/versions).
+As of writing this, Enhanced Sound Control supports Minecraft 26.1, 26.2, 26.3, and 26.4 for Fabric and NeoForge. All supported versions are on the [versions page](https://modrinth.com/mod/enhanced-sound-control/versions).
 
 If you want a complete modpack for Hypixel SkyBlock, you can use my [SkyBlock Enhanced modpack](https://modrinth.com/modpack/skyblock-enhanced). It comes with many SkyBlock mods, giving you everything you may need in one download.
 

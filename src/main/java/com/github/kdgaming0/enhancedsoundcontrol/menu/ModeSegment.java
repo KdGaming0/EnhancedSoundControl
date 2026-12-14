@@ -24,7 +24,7 @@ public class ModeSegment extends ButtonWidget {
     private final SoundMode mode;
 
     public ModeSegment(int x, int y, int width, int height, SoundMode mode) {
-        super(x, y, width, height, label(mode), button -> ModConfig.setActiveMode(mode));
+        super(x, y, width, height, label(mode), _ -> ModConfig.setActiveMode(mode));
         this.mode = mode;
         setTooltip(Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.mode." + mode.id() + ".tooltip")));
     }
@@ -46,7 +46,10 @@ public class ModeSegment extends ButtonWidget {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractContents(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else
+        //protected void extractContents(@NotNull GuiGraphicsExtractor graphics) {
         extractDefaultSprite(graphics);
         boolean selected = ModConfig.activeMode() == mode;
         int color = !selected ? Palette.TEXT_MUTED : mode == SoundMode.SILENT ? Palette.DANGER : Palette.TEXT;

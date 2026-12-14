@@ -68,12 +68,19 @@ public class SoundListWidget extends ThinScrollContainer {
     }
 
     @Override
+            //? if <26.4 {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                             float partialTick) {
+        //?} else {
+    /*protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+    *///?}
         graphics.nextStratum();
         graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
         int scroll = (int) scrollAmount();
-        int first = Math.min(rows.size(), Math.max(0, scroll / SoundRow.HEIGHT));
+        int first = Math.clamp(scroll / SoundRow.HEIGHT, 0, rows.size());
         int end = Math.min(rows.size(), (scroll + height) / SoundRow.HEIGHT + 1);
         for (int i = shownFirst; i < Math.min(shownEnd, rows.size()); i++) {
             if (i < first || i >= end) {
@@ -88,7 +95,10 @@ public class SoundListWidget extends ThinScrollContainer {
         shownFirst = first;
         shownEnd = end;
         graphics.disableScissor();
+        //? if <26.4 {
         extractScrollbar(graphics, mouseX, mouseY);
+        //?} else
+        //extractScrollbar(graphics);
     }
 
     @Override

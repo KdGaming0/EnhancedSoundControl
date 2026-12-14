@@ -33,12 +33,18 @@ public class SearchField extends EditBoxWidget {
     }
 
     @Override
+            //? if <26.4 {
     public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                          float partialTick) {
+        //?} else
+        //public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
         if (!isVisible()) {
             return;
         }
         Dropdown.frame(graphics, getX(), getY(), getWidth(), getHeight(), isHoveredOrFocused());
+        //? if <26.4 {
         super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+        //?} else
+        //super.extractWidgetRenderState(graphics);
     }
 }

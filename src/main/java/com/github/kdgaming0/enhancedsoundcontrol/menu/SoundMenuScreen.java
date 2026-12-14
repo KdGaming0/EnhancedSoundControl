@@ -206,7 +206,7 @@ public class SoundMenuScreen extends AbstractScreen {
         int normalX = silentX - segmentWidth;
         this.headerButtonsLeft = normalX;
         addWidget(new ButtonWidget(settingsX, HEADER_Y, settingsWidth, BUTTON_HEIGHT, settingsLabel,
-                button -> Minecraft.getInstance().gui.setScreen(
+                _ -> Minecraft.getInstance().gui.setScreen(
                         MidnightConfig.getScreen(this, EnhancedSoundControl.MOD_ID))));
 
         addWidget(new ModeSegment(normalX, HEADER_Y, segmentWidth, BUTTON_HEIGHT, SoundMode.NORMAL));
@@ -222,9 +222,9 @@ public class SoundMenuScreen extends AbstractScreen {
      * content of their own, so the manager's add/remove callbacks do nothing; selecting a tab sets the view.
      */
     private void addViewTabs(int x, int tabsWidth, int listTop, int listWidth, int listHeight) {
-        TabManager tabManager = new TabManager(widget -> {
-        }, widget -> {
-        }, tab -> state.setView(((ViewTabButton.ViewTab) tab).view()), tab -> {
+        TabManager tabManager = new TabManager(_ -> {
+        }, _ -> {
+        }, tab -> state.setView(((ViewTabButton.ViewTab) tab).view()), _ -> {
         });
         tabManager.setTabArea(new ScreenRectangle(x, listTop, listWidth, listHeight));
 
@@ -532,8 +532,13 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     @Override
+            //? if <26.4 {
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        //?} else {
+    /*public void extractBackground(@NotNull GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
+    *///?}
         int cardBottom = detailScroll.getBottom();
         card(graphics, MARGIN, CARD_TOP, list.getRight() + CARD_PADDING, cardBottom);
         card(graphics, detailScroll.getX(), detailScroll.getY(), detailScroll.getRight(), cardBottom);
@@ -550,7 +555,13 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     @Override
+            //? if <26.4 {
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        //?} else {
+    /*public void extractRenderState(@NotNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    *///?}
         if (EnhancedSoundControl.ISLANDS.onSkyBlock() != builtOnSkyBlock) {
             rebuildWidgets();
         }
@@ -564,9 +575,17 @@ public class SoundMenuScreen extends AbstractScreen {
                 break;
             }
         }
+        //? if <26.4 {
         int shownMouseX = overPopup ? NO_MOUSE : mouseX;
         int shownMouseY = overPopup ? NO_MOUSE : mouseY;
         super.extractRenderState(graphics, shownMouseX, shownMouseY, partialTick);
+        //?} else {
+        /*if (overPopup) {
+            graphics.extractWithoutMouse(() -> super.extractRenderState(graphics));
+        } else {
+            super.extractRenderState(graphics);
+        }
+        *///?}
 
         extractTitle(graphics);
         if (list.isEmpty()) {
