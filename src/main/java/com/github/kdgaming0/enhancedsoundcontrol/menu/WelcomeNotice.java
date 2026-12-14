@@ -71,15 +71,39 @@ public final class WelcomeNotice {
     }
 
     private static Component message(String key) {
-        Component shortcut = SoundMenu.shortcut().copy().withStyle(ChatFormatting.WHITE);
-        Component link = Component.literal(COMMAND).withStyle(style -> style
-                .withColor(ChatFormatting.AQUA)
-                .withUnderlined(true)
-                .withClickEvent(new ClickEvent.RunCommand(COMMAND))
-                .withHoverEvent(new HoverEvent.ShowText(Component.translatable("enhancedsoundcontrol.notice.open"))));
+        Component hover = Component.translatable("enhancedsoundcontrol.notice.open")
+                .append("\n")
+                .append(Component.literal(COMMAND).withStyle(ChatFormatting.GRAY));
+
+        Component button = Component.literal("[")
+                .append(Component.translatable("enhancedsoundcontrol.notice.button"))
+                .append("]")
+                .withStyle(style -> style
+                        .withColor(ChatFormatting.GREEN)
+                        .withBold(true)
+                        .withClickEvent(new ClickEvent.RunCommand(COMMAND))
+                        .withHoverEvent(new HoverEvent.ShowText(hover)));
+
+        Component shortcut = SoundMenu.shortcut().copy().withStyle(ChatFormatting.YELLOW);
+
         return Component.empty()
+                .append(divider())
+                .append("\n")
+                .append(Component.literal("♪ ").withStyle(ChatFormatting.AQUA))
                 .append(Component.translatable(key + ".title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
                 .append("\n")
-                .append(Component.translatable(key + ".text", shortcut, link).withStyle(ChatFormatting.GRAY));
+                .append(Component.translatable(key + ".text").withStyle(ChatFormatting.GRAY))
+                .append("\n\n")
+                .append(button)
+                .append("  ")
+                .append(Component.translatable("enhancedsoundcontrol.notice.press", shortcut)
+                        .withStyle(ChatFormatting.GRAY))
+                .append("\n")
+                .append(divider());
+    }
+
+    private static Component divider() {
+        return Component.literal(" ".repeat(60))
+                .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH);
     }
 }
