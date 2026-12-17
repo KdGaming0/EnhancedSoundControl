@@ -68,6 +68,18 @@ repositories {
             includeGroup("net.azureaaron")
         }
     }
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Polyfrost"
+                url = uri("https://repo.polyfrost.org/releases")
+            }
+        }
+        filter {
+            includeGroup("org.polyfrost.oneconfig")
+        }
+    }
 }
 
 dependencies {
@@ -83,6 +95,8 @@ dependencies {
     include("net.azureaaron:hm-api:${property("deps.hm_api_version")}")
 
     implementation("org.msgpack:msgpack-core:0.9.12")
+
+    compileOnly("org.polyfrost.oneconfig:mod-toggles:${property("deps.oneconfig_toggles")}")
 
     findProperty("deps.rpc_version")?.let {
         modRuntimeOnly("maven.modrinth:resourcepackcached:$it")

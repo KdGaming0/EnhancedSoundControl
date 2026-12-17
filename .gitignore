@@ -39,6 +39,7 @@ replay_*.log
 .claude
 graphify-out
 .graphifyignore
+.skills
 IMPLEMENTATION_LOG.md
 
 # Stonecutter

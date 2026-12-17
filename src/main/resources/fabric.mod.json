@@ -18,6 +18,9 @@
   "entrypoints": {
     "client": [
       "com.github.kdgaming0.enhancedsoundcontrol.loader.FabricEntrypoint"
+    ],
+    "oneconfig:toggle": [
+      "com.github.kdgaming0.enhancedsoundcontrol.compat.OneConfigModToggle"
     ]
   },
   "mixins": [

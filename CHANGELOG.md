@@ -14,6 +14,7 @@
 - A short chat message after you join a world shows how to open the sound menu (and, after updating, that the mod has changed). It stops once you've opened the menu.
 - Added support for Minecraft 26.3 and 26.4, alongside 26.1 and 26.2.
 - **NeoForge support:** the mod now also runs on NeoForge for Minecraft 26.1, 26.2, 26.3 and 26.4. Everything works the same as on Fabric except the Hypixel SkyBlock island settings, which are Fabric-only.
+- **OneConfig mod toggle (Fabric):** Enhanced Sound Control can now be turned on and off directly from its mod card in OneConfig.
 
 ### Improvements
 - **Island overrides on Hypixel SkyBlock are easier to use:** instead of a separate island editor, pick one or more islands with checkboxes under **Editing:** in the sound's panel (or **Everywhere** to edit the default). The panel shows whether the selected islands use their own values, Everywhere values, or mixed values (with a tooltip explaining mixed sliders), and lists every island the sound has its own values on, each with its own **Remove** button.

@@ -5,6 +5,7 @@ mod.group = "com.github.kdgaming0"
 mod.version = "1.0.0"
 
 deps.fabric_loader = "0.20.1"
+deps.oneconfig_toggles = "1.0.0"
 
 # rpc is pinned by Modrinth version ID: "1.3.0-fabric" is ambiguous (also names the 1.20.3-1.21.11 build).
 
