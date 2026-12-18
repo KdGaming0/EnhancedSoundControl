@@ -176,7 +176,7 @@ tasks {
 
 if (sc.current.version in compatibleVersions) {
     val changelogFile = rootProject.file("CHANGELOG.md")
-    val releaseSectionRegex = Regex("""(?ms)^#\s+\d[^\n]*.*?(?=^#\s+\d|\z)""")
+    val releaseSectionRegex = Regex("""(?ms)^#{1,2}\s+(?:Update\s+)?\d[^\n]*.*?(?=^#{1,2}\s+(?:Update\s+)?\d|\z)""")
 
     val publishChangelog = changelogFile.takeIf(File::exists)
         ?.readText()
@@ -191,7 +191,7 @@ if (sc.current.version in compatibleVersions) {
         displayName.set("${property("mod.name")} v${property("mod.version")} for mc${sc.current.version} (Fabric)")
         version.set("v${property("mod.version")}-mc${sc.current.version}-fabric")
         changelog.set(publishChangelog)
-        type.set(BETA)
+        type.set(STABLE)
         modLoaders.add("fabric")
 
         dryRun.set(providers.environmentVariable("MODRINTH_TOKEN").getOrNull() == null)
