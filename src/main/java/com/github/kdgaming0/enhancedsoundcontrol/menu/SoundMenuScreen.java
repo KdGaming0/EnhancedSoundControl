@@ -32,7 +32,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.stream.Stream;
 
 import static com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl.PLAY_LOG;
 import static com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl.SOUND_SETTINGS;
@@ -41,7 +40,7 @@ import static com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl.SOU
  * The sound menu: one screen with the sound list on the left and the selected sound on the right.
  * Opened through {@link SoundMenu#requestOpen()}.
  */
-public class SoundMenuScreen extends AbstractScreen {
+public class SoundMenuScreen extends AbstractScreen implements SoundRow.Host {
 
     private static final int MARGIN = 8;
     private static final int GAP = 4;
@@ -73,6 +72,7 @@ public class SoundMenuScreen extends AbstractScreen {
     private boolean builtOnSkyBlock;
     private final List<Dropdown<?>> dropdowns = new ArrayList<>();
     private List<SoundRow> allRows = List.of();
+    private final Map<Identifier, SoundRow> recentRowCache = new HashMap<>();
     private ListFilter shownFilter;
     private SoundSettings shownSettings;
     private int shownLogVersion;
@@ -82,6 +82,37 @@ public class SoundMenuScreen extends AbstractScreen {
     private SoundMode summaryMode;
     private @Nullable SoundScope summaryIsland;
     private final Map<Identifier, List<SoundSummary.Badge>> summaries = new HashMap<>();
+
+    private int cachedEditedTabCount = -1;
+    private @Nullable Component cachedEditedTabLabel;
+    private int cachedCategorySummaryVersion = -1;
+    private @Nullable Component cachedCategorySummary;
+    private static final Component TAB_RECENT = Component.translatable("enhancedsoundcontrol.menu.view.recent");
+    private static final Component TAB_ALL = Component.translatable("enhancedsoundcontrol.menu.view.all");
+    private static final Component TAB_EDITED_EMPTY = Component.translatable("enhancedsoundcontrol.menu.view.edited");
+    private static final Component CATEGORY_ALL = Component.translatable("enhancedsoundcontrol.menu.category.all");
+    private static final Component CATEGORY_SKYBLOCK_MUSIC =
+            Component.translatable("enhancedsoundcontrol.menu.category.skyblock_music");
+    private static final Component[] SORT_NAMES = buildSortNames();
+    private static final Component[] CATEGORY_NAMES = buildCategoryNames();
+
+    private static Component[] buildSortNames() {
+        SoundSort[] values = SoundSort.values();
+        Component[] names = new Component[values.length];
+        for (int i = 0; i < values.length; i++) {
+            names[i] = Component.translatable("enhancedsoundcontrol.menu.sort." + values[i].name().toLowerCase(Locale.ROOT));
+        }
+        return names;
+    }
+
+    private static Component[] buildCategoryNames() {
+        SoundSource[] values = SoundSource.values();
+        Component[] names = new Component[values.length];
+        for (int i = 0; i < values.length; i++) {
+            names[i] = Component.translatable("enhancedsoundcontrol.menu.category." + values[i].getName());
+        }
+        return names;
+    }
 
     public SoundMenuScreen() {
         super(Component.translatable("enhancedsoundcontrol.menu.title"));
@@ -172,6 +203,7 @@ public class SoundMenuScreen extends AbstractScreen {
             rows.add(newRow(entry, null));
         }
         this.allRows = rows;
+        this.recentRowCache.clear();
         this.shownFilter = null;
         refreshList(NO_MOUSE, NO_MOUSE);
         this.list.setScrollAmount(previousScroll);
@@ -241,7 +273,8 @@ public class SoundMenuScreen extends AbstractScreen {
             SoundView view = views[i];
             int tabWidth = widths[i];
             ViewTabButton.ViewTab tab = new ViewTabButton.ViewTab(view,
-                    () -> viewLabel(view, SOUND_SETTINGS.edited(state.mode()).size()));
+                    view == SoundView.EDITED ? this::editedTabLabel
+                            : view == SoundView.RECENT ? () -> TAB_RECENT : () -> TAB_ALL);
             addWidget(new ViewTabButton(tabManager, tab, tabX, TABS_TOP, tabWidth));
             if (view == state.view()) {
                 tabManager.setCurrentTab(tab, false);
@@ -295,26 +328,61 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     private static Component sortName(SoundSort sort) {
-        return Component.translatable("enhancedsoundcontrol.menu.sort." + sort.name().toLowerCase(Locale.ROOT));
+        return SORT_NAMES[sort.ordinal()];
+    }
+
+    @Override
+    public boolean isSelected(Identifier id) {
+        return id.equals(state.selected());
+    }
+
+    @Override
+    public List<SoundSummary.Badge> badges(Identifier id) {
+        return summaryOf(id);
     }
 
     private SoundRow newRow(CatalogEntry entry, @Nullable Runnable reset) {
-        Identifier id = entry.id();
-        return new SoundRow(entry, list.rowWidth(), () -> id.equals(state.selected()), () -> summaryOf(id),
-                () -> PLAY_LOG.heard(id), reset);
+        return new SoundRow(entry, list.rowWidth(), this, reset);
+    }
+
+    private Component editedTabLabel() {
+        int count = SOUND_SETTINGS.edited(state.mode()).size();
+        if (count != cachedEditedTabCount || cachedEditedTabLabel == null) {
+            cachedEditedTabCount = count;
+            cachedEditedTabLabel = viewLabel(SoundView.EDITED, count);
+        }
+        return cachedEditedTabLabel;
     }
 
     /**
      * Recent view rows, one per sound heard this session. Their categories are the ones actually heard,
-     * which may be newer than the catalog's (built when the menu opened).
+     * which may be newer than the catalog's (built when the menu opened). Existing rows are reused while
+     * their heard categories stay the same, keeping their cached text layouts across per-second refreshes.
      */
     private List<SoundRow> recentRows() {
-        return PLAY_LOG.heardSounds().stream()
-                .map(heard -> {
-                    CatalogEntry known = catalog.entryFor(heard.id());
-                    return newRow(new CatalogEntry(known.id(), known.name(), heard.categories(), known.plainName()), null);
-                })
-                .toList();
+        var heardList = PLAY_LOG.heardSounds();
+        List<SoundRow> rows = new ArrayList<>(heardList.size());
+        for (var heard : heardList) {
+            Identifier id = heard.id();
+            SoundRow existing = recentRowCache.get(id);
+            if (existing != null && existing.entry().categories().equals(heard.categories())) {
+                rows.add(existing);
+            } else {
+                CatalogEntry known = catalog.entryFor(id);
+                SoundRow fresh = newRow(new CatalogEntry(known.id(), known.name(),
+                        Set.copyOf(heard.categories()), known.plainName()), null);
+                recentRowCache.put(id, fresh);
+                rows.add(fresh);
+            }
+        }
+        if (recentRowCache.size() > heardList.size() + 32) {
+            Set<Identifier> active = HashSet.newHashSet(heardList.size());
+            for (var heard : heardList) {
+                active.add(heard.id());
+            }
+            recentRowCache.keySet().retainAll(active);
+        }
+        return rows;
     }
 
     /**
@@ -329,8 +397,12 @@ public class SoundMenuScreen extends AbstractScreen {
             summaryIsland = island;
             summaries.clear();
         }
+        SoundEntry entry = settings.entry(summaryMode, id);
+        if (entry.isEmpty()) {
+            return List.of();
+        }
         return summaries.computeIfAbsent(id,
-                sound -> SoundSummary.of(settings.entry(summaryMode, sound), summaryMode, summaryIsland));
+                sound -> SoundSummary.of(entry, summaryMode, summaryIsland));
     }
 
     /**
@@ -339,9 +411,9 @@ public class SoundMenuScreen extends AbstractScreen {
      */
     private static Component viewLabel(SoundView view, int editedCount) {
         return switch (view) {
-            case RECENT -> Component.translatable("enhancedsoundcontrol.menu.view.recent");
-            case ALL -> Component.translatable("enhancedsoundcontrol.menu.view.all");
-            case EDITED -> editedCount == 0 ? Component.translatable("enhancedsoundcontrol.menu.view.edited")
+            case RECENT -> TAB_RECENT;
+            case ALL -> TAB_ALL;
+            case EDITED -> editedCount == 0 ? TAB_EDITED_EMPTY
                     : Component.translatable("enhancedsoundcontrol.menu.view.edited.count",
                     Component.literal(String.valueOf(editedCount)).withColor(Palette.rgb(Palette.ACCENT)));
         };
@@ -385,13 +457,12 @@ public class SoundMenuScreen extends AbstractScreen {
     }
 
     private static Component categoryName(SoundSource category) {
-        return Component.translatable("enhancedsoundcontrol.menu.category." + category.getName());
+        return CATEGORY_NAMES[category.ordinal()];
     }
 
     private static Component categoryOptionName(CategoryOption option) {
         return switch (option) {
-            case CategoryOption.SkyBlockMusic ignored ->
-                    Component.translatable("enhancedsoundcontrol.menu.category.skyblock_music");
+            case CategoryOption.SkyBlockMusic ignored -> CATEGORY_SKYBLOCK_MUSIC;
             case CategoryOption.Source(SoundSource source) -> categoryName(source);
         };
     }
@@ -414,22 +485,38 @@ public class SoundMenuScreen extends AbstractScreen {
      * "All categories", one name, two names, or "3 categories".
      */
     private Component categorySummary() {
+        int version = state.categoriesVersion();
+        if (version == cachedCategorySummaryVersion && cachedCategorySummary != null) {
+            return cachedCategorySummary;
+        }
+        cachedCategorySummaryVersion = version;
         Set<SoundSource> picked = state.categories();
         boolean sbMusic = state.skyBlockMusic();
         int count = picked.size() + (sbMusic ? 1 : 0);
         if (count == 0) {
-            return Component.translatable("enhancedsoundcontrol.menu.category.all");
+            cachedCategorySummary = CATEGORY_ALL;
+        } else if (count > 2) {
+            cachedCategorySummary = Component.translatable("enhancedsoundcontrol.menu.category.count", count);
+        } else {
+            Component first = null;
+            Component second = null;
+            if (sbMusic) {
+                first = CATEGORY_SKYBLOCK_MUSIC;
+            }
+            for (SoundSource source : SoundSource.values()) {
+                if (picked.contains(source)) {
+                    if (first == null) {
+                        first = categoryName(source);
+                    } else {
+                        second = categoryName(source);
+                        break;
+                    }
+                }
+            }
+            cachedCategorySummary = second == null ? first
+                    : Component.translatable("enhancedsoundcontrol.menu.category.pair", first, second);
         }
-        if (count > 2) {
-            return Component.translatable("enhancedsoundcontrol.menu.category.count", count);
-        }
-        List<Component> names = new ArrayList<>(2);
-        if (sbMusic) {
-            names.add(Component.translatable("enhancedsoundcontrol.menu.category.skyblock_music"));
-        }
-        Stream.of(SoundSource.values()).filter(picked::contains).map(SoundMenuScreen::categoryName).forEach(names::add);
-        return names.size() == 1 ? names.getFirst()
-                : Component.translatable("enhancedsoundcontrol.menu.category.pair", names.getFirst(), names.get(1));
+        return cachedCategorySummary;
     }
 
     /**
@@ -480,12 +567,26 @@ public class SoundMenuScreen extends AbstractScreen {
             case EDITED -> editedRows();
         };
         SoundSearch search = SoundSearch.parse(filter.query());
-        Comparator<CatalogEntry> order = filter.sort().comparator(PLAY_LOG,
-                SOUND_SETTINGS.edited(filter.mode()).keySet(), Minecraft.getInstance().player);
-        list.setRows(source.stream()
-                .filter(row -> matchesCategoryFilter(row, filter) && row.matches(search))
-                .sorted(Comparator.comparing(SoundRow::entry, order))
-                .toList());
+        boolean noCategoryFilter = filter.categories().isEmpty() && !filter.skyBlockMusic();
+        boolean noSearch = search.isEmpty();
+        List<SoundRow> filtered;
+        if (noCategoryFilter && noSearch) {
+            filtered = new ArrayList<>(source);
+        } else {
+            filtered = new ArrayList<>(source.size());
+            for (SoundRow row : source) {
+                if ((noCategoryFilter || matchesCategoryFilter(row, filter))
+                        && (noSearch || row.matches(search))) {
+                    filtered.add(row);
+                }
+            }
+        }
+        if (!(filter.view() == SoundView.ALL && filter.sort() == SoundSort.NAME)) {
+            Comparator<CatalogEntry> order = filter.sort().comparator(PLAY_LOG,
+                    SOUND_SETTINGS.edited(filter.mode()).keySet(), Minecraft.getInstance().player);
+            filtered.sort((a, b) -> order.compare(a.entry(), b.entry()));
+        }
+        list.setRows(filtered);
         list.setScrollAmount(filterChanged && !firstBuild ? 0 : list.scrollAmount());
     }
 

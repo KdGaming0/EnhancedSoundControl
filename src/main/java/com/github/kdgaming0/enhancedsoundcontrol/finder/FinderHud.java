@@ -54,6 +54,9 @@ public final class FinderHud implements HudElement {
     private static final float MIN_FADE = 0.05F;
 
     private final SoundFinder finder;
+    private Component statusName;
+    private long statusSeconds = -1;
+    private Component statusText = Component.empty();
 
     public FinderHud(SoundFinder finder) {
         this.finder = finder;
@@ -107,21 +110,30 @@ public final class FinderHud implements HudElement {
         }
 
         long seconds = (finder.remainingMs(now) + 999) / 1000;
-        graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.finder.status", finder.name(), seconds),
-                graphics.guiWidth() / 2, STATUS_Y, ARGB.opaque(TEXT_RGB));
+        Component name = finder.name();
+        if (seconds != statusSeconds || name != statusName) {
+            statusSeconds = seconds;
+            statusName = name;
+            statusText = Component.translatable("enhancedsoundcontrol.finder.status", name, seconds);
+        }
+        graphics.centeredText(font, statusText, graphics.guiWidth() / 2, STATUS_Y, ARGB.opaque(TEXT_RGB));
     }
 
     private void drawMarker(GuiGraphicsExtractor graphics, Font font, Minecraft minecraft, Camera camera,
                             LocalPlayer player, SoundFinder.Marker marker) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
-        Vec3 offset = marker.position().subtract(camera.position());
-        boolean inFront = dot(offset, camera.forwardVector()) > 0;
-        long blocks = Math.round(marker.position().distanceTo(player.position()));
+        Vec3 pos = marker.position();
+        Vec3 camPos = camera.position();
+        double dx = pos.x - camPos.x;
+        double dy = pos.y - camPos.y;
+        double dz = pos.z - camPos.z;
+        boolean inFront = dot(dx, dy, dz, camera.forwardVector()) > 0;
+        long blocks = Math.round(pos.distanceTo(player.position()));
         Component distance = Component.translatable("enhancedsoundcontrol.finder.distance", blocks);
 
         if (inFront) {
-            Vec3 ndc = minecraft.gameRenderer.projectPointToScreen(marker.position());
+            Vec3 ndc = minecraft.gameRenderer.projectPointToScreen(pos);
             int x = (int) ((ndc.x + 1) / 2 * width);
             int y = (int) ((1 - ndc.y) / 2 * height);
             if (x >= EDGE_MARGIN && x <= width - EDGE_MARGIN && y >= EDGE_MARGIN && y <= height - EDGE_MARGIN) {
@@ -130,8 +142,8 @@ public final class FinderHud implements HudElement {
                 return;
             }
         }
-        float right = (float) -dot(offset, camera.leftVector());
-        float down = (float) -dot(offset, camera.upVector());
+        float right = (float) -dot(dx, dy, dz, camera.leftVector());
+        float down = (float) -dot(dx, dy, dz, camera.upVector());
         drawEdgeArrow(graphics, font, width, height, right, down, distance, marker.fade());
     }
 
@@ -180,7 +192,7 @@ public final class FinderHud implements HudElement {
         graphics.text(font, distance, textX, textY, ARGB.color(fade, TEXT_RGB), false);
     }
 
-    private static double dot(Vec3 vector, Vector3fc axis) {
-        return vector.x * axis.x() + vector.y * axis.y() + vector.z * axis.z();
+    private static double dot(double x, double y, double z, Vector3fc axis) {
+        return x * axis.x() + y * axis.y() + z * axis.z();
     }
 }

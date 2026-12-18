@@ -6,6 +6,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayLog;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
@@ -41,39 +42,55 @@ public enum SoundSort {
      * @param player where Nearest measures from; null puts every sound in the "can't place" group
      */
     public Comparator<CatalogEntry> comparator(PlayLog log, Set<Identifier> edited, @Nullable Player player) {
-        Comparator<CatalogEntry> order = switch (this) {
-            case LAST_PLAYED -> heardFirst(log, Comparator.comparingLong((HeardSound heard) -> heard.last().time())
-                    .reversed());
-            case MOST_PLAYED -> heardFirst(log, Comparator.comparingInt(HeardSound::count).reversed()
-                    .thenComparing(Comparator.comparingLong((HeardSound heard) -> heard.last().time()).reversed()));
-            case NEAREST -> Comparator.comparingDouble(entry -> distanceSqr(log, log.heard(entry.id()), player));
-            case EDITED_FIRST -> Comparator.comparing((CatalogEntry entry) -> !edited.contains(entry.id()));
-            case NAME -> SoundCatalog.ORDER;
-        };
-        return order.thenComparing(SoundCatalog.ORDER);
-    }
-
-    /**
-     * Heard sounds in {@code order}, then the rest.
-     */
-    private static Comparator<CatalogEntry> heardFirst(PlayLog log, Comparator<HeardSound> order) {
-        return (a, b) -> {
-            HeardSound heardA = log.heard(a.id());
-            HeardSound heardB = log.heard(b.id());
-            if (heardA == null || heardB == null) {
-                return Boolean.compare(heardA == null, heardB == null);
+        if (this == NAME) {
+            return SoundCatalog.ORDER;
+        }
+        return switch (this) {
+            case LAST_PLAYED -> (a, b) -> {
+                HeardSound heardA = log.heard(a.id());
+                HeardSound heardB = log.heard(b.id());
+                if (heardA == null || heardB == null) {
+                    int cmp = Boolean.compare(heardA == null, heardB == null);
+                    return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+                }
+                int cmp = Long.compare(heardB.last().time(), heardA.last().time());
+                return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+            };
+            case MOST_PLAYED -> (a, b) -> {
+                HeardSound heardA = log.heard(a.id());
+                HeardSound heardB = log.heard(b.id());
+                if (heardA == null || heardB == null) {
+                    int cmp = Boolean.compare(heardA == null, heardB == null);
+                    return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+                }
+                int cmp = Integer.compare(heardB.count(), heardA.count());
+                if (cmp != 0) return cmp;
+                cmp = Long.compare(heardB.last().time(), heardA.last().time());
+                return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+            };
+            case NEAREST -> {
+                Vec3 from = player != null ? player.position() : null;
+                yield (a, b) -> {
+                    int cmp = Double.compare(distanceSqr(log, log.heard(a.id()), from),
+                            distanceSqr(log, log.heard(b.id()), from));
+                    return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+                };
             }
-            return order.compare(heardA, heardB);
+            case EDITED_FIRST -> (a, b) -> {
+                int cmp = Boolean.compare(!edited.contains(a.id()), !edited.contains(b.id()));
+                return cmp != 0 ? cmp : SoundCatalog.ORDER.compare(a, b);
+            };
+            case NAME -> SoundCatalog.ORDER;
         };
     }
 
     /**
      * Squared distance from the player to where the sound last played in this world; infinite when unknown.
      */
-    private static double distanceSqr(PlayLog log, @Nullable HeardSound heard, @Nullable Player player) {
-        if (heard == null || player == null || !log.isHere(heard.last())) {
+    private static double distanceSqr(PlayLog log, @Nullable HeardSound heard, @Nullable Vec3 from) {
+        if (heard == null || from == null || !log.isHere(heard.last())) {
             return Double.POSITIVE_INFINITY;
         }
-        return heard.last().position().distanceToSqr(player.position());
+        return heard.last().position().distanceToSqr(from);
     }
 }

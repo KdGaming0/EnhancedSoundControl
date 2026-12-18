@@ -59,7 +59,10 @@ public class ViewTabButton extends MenuTabBar.MenuTabButton implements IWidget {
                                          float partialTick) {
         //?} else
         //public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
-        setMessage(viewTab.getTabTitle()); // the Edited count changes while the menu is open
+        Component title = viewTab.getTabTitle();
+        if (title != getMessage()) {
+            setMessage(title); // the Edited count changes while the menu is open
+        }
         Font font = Minecraft.getInstance().font;
         boolean selected = isSelected();
         boolean hot = isHoveredOrFocused();

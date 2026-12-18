@@ -132,7 +132,7 @@ public final class SoundFinder {
         }
         collectNow = now;
         log.forEachSpotSince(target, Math.max(startedAt, now - MARKER_MS), spotCollector);
-        if (lastBefore != null && !log.hasPlayedSince(target, startedAt)) {
+        if (activeMarkers.isEmpty() && lastBefore != null && !log.hasPlayedSince(target, startedAt)) {
             addMarker(lastBefore, 1.0F);
         }
         return activeMarkers;

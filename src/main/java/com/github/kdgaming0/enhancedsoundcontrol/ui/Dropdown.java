@@ -9,6 +9,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,6 +66,10 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
      * First visible row when the popup has more rows than fit on screen.
      */
     private int scrollOffset;
+    private @Nullable Component cachedSummaryComponent;
+    private int cachedSummaryWidth = -1;
+    private @Nullable Language cachedSummaryLanguage;
+    private String cachedSummaryText = "";
 
     private Dropdown(Builder<T> builder, int x, int y, int width) {
         super(x, y, width, HEIGHT, builder.title);
@@ -321,7 +326,15 @@ public class Dropdown<T> extends AbstractWidget implements IWidget {
         frame(graphics, x, y, getWidth(), getHeight(), open || isHoveredOrFocused());
 
         int textWidth = getWidth() - 3 * PADDING_X - ARROW_WIDTH;
-        graphics.text(font, Text.ellipsize(font, summary.get().getString(), textWidth),
+        Component sum = summary.get();
+        Language language = Language.getInstance();
+        if (sum != cachedSummaryComponent || textWidth != cachedSummaryWidth || language != cachedSummaryLanguage) {
+            cachedSummaryComponent = sum;
+            cachedSummaryWidth = textWidth;
+            cachedSummaryLanguage = language;
+            cachedSummaryText = Text.ellipsize(font, sum.getString(), textWidth);
+        }
+        graphics.text(font, cachedSummaryText,
                 x + PADDING_X, y + (getHeight() - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
 
         // A small triangle pointing down (closed) or up (open).

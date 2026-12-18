@@ -8,6 +8,8 @@ import java.util.Locale;
  */
 public final class SoundSearch {
 
+    public static final SoundSearch EMPTY = new SoundSearch(new String[0]);
+
     private final String[] terms;
 
     private SoundSearch(String[] terms) {
@@ -15,8 +17,15 @@ public final class SoundSearch {
     }
 
     public static SoundSearch parse(String query) {
-        String trimmed = query.strip().toLowerCase(Locale.ROOT);
-        return new SoundSearch(trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+"));
+        String trimmed = query.strip();
+        if (trimmed.isEmpty()) {
+            return EMPTY;
+        }
+        return new SoundSearch(trimmed.toLowerCase(Locale.ROOT).split("\\s+"));
+    }
+
+    public boolean isEmpty() {
+        return terms.length == 0;
     }
 
     /**

@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -20,7 +21,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -42,6 +45,7 @@ public final class PlayRecorder implements SoundEventListener {
     private final PlayLog log;
     private final BlockPos.MutableBlockPos blockPos = new BlockPos.MutableBlockPos();
     private final List<Entity> entityScratch = new ArrayList<>();
+    private final Map<Block, PlayContext> blockContextCache = new IdentityHashMap<>();
 
     public PlayRecorder(PlayLog log) {
         this.log = log;
@@ -93,7 +97,16 @@ public final class PlayRecorder implements SoundEventListener {
         if (block.isAir()) {
             return PlayContext.NONE;
         }
-        return new PlayContext(null, block.getBlock().getName(), false, null);
+        return blockContext(block.getBlock());
+    }
+
+    private PlayContext blockContext(Block block) {
+        PlayContext cached = blockContextCache.get(block);
+        if (cached == null) {
+            cached = new PlayContext(null, block.getName(), false, null);
+            blockContextCache.put(block, cached);
+        }
+        return cached;
     }
 
     /**

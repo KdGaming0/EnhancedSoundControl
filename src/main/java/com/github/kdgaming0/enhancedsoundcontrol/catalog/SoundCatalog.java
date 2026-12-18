@@ -26,6 +26,23 @@ public final class SoundCatalog {
             Comparator.comparing(CatalogEntry::plainName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(CatalogEntry::id);
 
+    private static final Set<SoundSource>[] SINGLE_CATEGORY = singleCategorySets();
+    private static final Map<Identifier, SoundSource> GUESSED_CATEGORIES = new HashMap<>();
+
+    @SuppressWarnings("unchecked")
+    private static Set<SoundSource>[] singleCategorySets() {
+        SoundSource[] values = SoundSource.values();
+        Set<SoundSource>[] sets = new Set[values.length];
+        for (int i = 0; i < values.length; i++) {
+            sets[i] = Set.of(values[i]);
+        }
+        return sets;
+    }
+
+    private static Set<SoundSource> singletonCategory(SoundSource source) {
+        return SINGLE_CATEGORY[source.ordinal()];
+    }
+
     private final List<CatalogEntry> entries;
     private final Map<Identifier, CatalogEntry> byId;
 
@@ -42,8 +59,9 @@ public final class SoundCatalog {
      *                        heard); these replace the guess from its id
      */
     public static SoundCatalog build(SoundManager soundManager, Function<Identifier, Set<SoundSource>> heardCategories) {
-        List<CatalogEntry> entries = new ArrayList<>();
-        for (Identifier id : soundManager.getAvailableSounds()) {
+        Collection<Identifier> available = soundManager.getAvailableSounds();
+        List<CatalogEntry> entries = new ArrayList<>(available.size());
+        for (Identifier id : available) {
             entries.add(new CatalogEntry(id, nameOf(soundManager.getSoundEvent(id), id),
                     categoriesOf(id, heardCategories.apply(id))));
         }
@@ -71,7 +89,8 @@ public final class SoundCatalog {
      */
     public CatalogEntry entryFor(Identifier id) {
         CatalogEntry entry = byId.get(id);
-        return entry != null ? entry : new CatalogEntry(id, Component.literal(SoundIds.display(id)), Set.of(guessCategory(id)));
+        return entry != null ? entry : new CatalogEntry(id, Component.literal(SoundIds.display(id)),
+                singletonCategory(guessCategory(id)));
     }
 
     public int size() {
@@ -84,7 +103,13 @@ public final class SoundCatalog {
     }
 
     private static Set<SoundSource> categoriesOf(Identifier id, Set<SoundSource> heard) {
-        return heard.isEmpty() ? Set.of(guessCategory(id)) : Set.copyOf(heard);
+        if (heard.isEmpty()) {
+            return singletonCategory(guessCategory(id));
+        }
+        if (heard.size() == 1) {
+            return singletonCategory(heard.iterator().next());
+        }
+        return Set.copyOf(heard);
     }
 
     /**
@@ -92,6 +117,16 @@ public final class SoundCatalog {
      * for sounds that haven't been heard yet; once heard, the real category replaces the guess.
      */
     static SoundSource guessCategory(Identifier id) {
+        SoundSource cached = GUESSED_CATEGORIES.get(id);
+        if (cached != null) {
+            return cached;
+        }
+        SoundSource guessed = computeGuessedCategory(id);
+        GUESSED_CATEGORIES.put(id, guessed);
+        return guessed;
+    }
+
+    private static SoundSource computeGuessedCategory(Identifier id) {
         String path = id.getPath();
         if (path.startsWith("block.")) return SoundSource.BLOCKS;
         if (path.startsWith("music_disc.")) return SoundSource.RECORDS;

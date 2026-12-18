@@ -11,10 +11,13 @@ import com.github.kdgaming0.enhancedsoundcontrol.catalog.SoundIds;
 import com.github.kdgaming0.enhancedsoundcontrol.config.ModConfig;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.HeardSound;
 import com.github.kdgaming0.enhancedsoundcontrol.heard.PlayDescription;
+import com.github.kdgaming0.enhancedsoundcontrol.heard.SoundPlay;
 import com.github.kdgaming0.enhancedsoundcontrol.island.VisitedIslands;
 import com.github.kdgaming0.enhancedsoundcontrol.playback.SoundPreview;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundEntry;
+import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundScope;
+import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundSettings;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundTweak;
 import com.github.kdgaming0.enhancedsoundcontrol.ui.*;
 import net.minecraft.client.Minecraft;
@@ -24,11 +27,13 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
@@ -86,6 +91,31 @@ public class SoundDetailPanel extends AbstractComponent {
             Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world.not_heard"));
     private static final Tooltip SHOW_NO_POSITION_TOOLTIP =
             Tooltip.create(Component.translatable("enhancedsoundcontrol.menu.detail.show_in_world.no_position"));
+    private static final Component CATEGORY_LABEL = Component.translatable("enhancedsoundcontrol.menu.list.category_label")
+            .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
+    private static final Component ID_LABEL = Component.translatable("enhancedsoundcontrol.menu.list.id_label")
+            .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
+    private static final Component EDITING_LABEL = Component.translatable("enhancedsoundcontrol.menu.detail.editing");
+    private static final Component OVERRIDES_NONE_LABEL =
+            Component.translatable("enhancedsoundcontrol.menu.detail.overrides.none");
+    private static final Component STATUS_EVERYWHERE =
+            Component.translatable("enhancedsoundcontrol.menu.detail.status.everywhere");
+    private static final Component STATUS_USING_EVERYWHERE =
+            Component.translatable("enhancedsoundcontrol.menu.detail.status.using_everywhere");
+    private static final Component EMPTY_ICON = Component.translatable("enhancedsoundcontrol.menu.detail.empty.icon");
+    private static final Component EMPTY_HEADING = Component.translatable("enhancedsoundcontrol.menu.detail.none");
+    private static final Component EMPTY_HINT = Component.translatable("enhancedsoundcontrol.menu.detail.empty.hint");
+    private static final Component EVERYWHERE_LABEL =
+            Component.translatable("enhancedsoundcontrol.menu.detail.everywhere");
+    private static final List<SoundScope> EVERYWHERE_ONLY = List.of(SoundScope.EVERYWHERE);
+
+    private static @Nullable Language cachedLanguage;
+    private static String mixedLabel = "";
+    private static String sectionScopeLabel = "";
+    private static String sectionPlaybackLabel = "";
+    private static String sectionOverridesLabel = "";
+    private static int metaLabelWidth = -1;
+    private static final String[] PERCENT_CACHE = new String[SoundTweak.MAX_VOLUME + 1];
 
     private final SoundMenuState state;
     private final SoundCatalog catalog;
@@ -103,10 +133,19 @@ public class SoundDetailPanel extends AbstractComponent {
     private int islandNoteY = -1;
     private final List<ButtonWidget> removeButtons = new ArrayList<>();
     private List<String> shownOverrides = List.of();
+    private @Nullable Identifier overridesForSound;
+    private @Nullable SoundMode overridesForMode;
+    private @Nullable SoundSettings overridesForSettings;
+    private int overridesForVisitedVersion = -1;
     private int noteIslands = -1;
     private int noteWidth = -1;
     private List<FormattedCharSequence> noteLines = List.of();
     private List<String> islandOptions = List.of();
+    private @Nullable Identifier optionsForSound;
+    private @Nullable SoundMode optionsForMode;
+    private @Nullable SoundSettings optionsForSettings;
+    private @Nullable SoundScope optionsForHere;
+    private int optionsForVisitedVersion = -1;
     private final FlashTooltipButton copyButton;
     private final ButtonWidget showButton;
     private Tooltip showTooltip;
@@ -114,6 +153,38 @@ public class SoundDetailPanel extends AbstractComponent {
     private @Nullable Tooltip showActiveTooltip;
     private final List<AbstractWidget> soundWidgets = new ArrayList<>();
     private final List<TweakRow> tweakRows = new ArrayList<>(2);
+    private final boolean[] tweakMixedTooltip = new boolean[2];
+
+    private @Nullable Identifier heardSoundId;
+    private int heardCount = -1;
+    private @Nullable SoundPlay heardPlay;
+    private long heardSeconds = -1;
+    private @Nullable Vec3 heardFrom;
+    private int heardWorld = -1;
+    private @Nullable Language heardLanguage;
+    private String heardLineCache = "";
+
+    private @Nullable Identifier headerForSound;
+    private int headerForWidth = -1;
+    private @Nullable Language headerForLanguage;
+    private String headerShownName = "";
+    private String headerShownId = "";
+    private @Nullable String headerForHeard;
+    private String headerShownHeard = "";
+
+    private int editingSummaryIslandsVersion = -1;
+    private @Nullable SoundScope editingSummaryHere;
+    private int editingSummaryVisitedVersion = -1;
+    private @Nullable Language editingSummaryLanguage;
+    private Component editingSummaryCache = EVERYWHERE_LABEL;
+
+    private int emptyTextWidth = -1;
+    private int emptyEdited = -1;
+    private @Nullable SoundMode emptyMode;
+    private @Nullable Language emptyLanguage;
+    private List<FormattedCharSequence> emptyHeadingLines = List.of();
+    private List<FormattedCharSequence> emptyHintLines = List.of();
+    private List<FormattedCharSequence> emptySummaryLines = List.of();
 
     /**
      * A slider row's parts the panel draws itself: its label on the left and its number on the right.
@@ -313,12 +384,40 @@ public class SoundDetailPanel extends AbstractComponent {
     }
 
     private List<SoundScope> editingScopes() {
-        return skyBlock ? state.editingScopes() : List.of(SoundScope.EVERYWHERE);
+        return skyBlock ? state.editingScopes() : EVERYWHERE_ONLY;
     }
 
-    private List<String> islandOptions(Identifier sound) {
+    private static void syncLanguage() {
+        Language language = Language.getInstance();
+        if (language != cachedLanguage) {
+            cachedLanguage = language;
+            mixedLabel = Component.translatable("enhancedsoundcontrol.menu.detail.mixed").getString();
+            sectionScopeLabel = Component.translatable("enhancedsoundcontrol.menu.detail.section.scope")
+                    .getString().toUpperCase(Locale.ROOT);
+            sectionPlaybackLabel = Component.translatable("enhancedsoundcontrol.menu.detail.section.playback")
+                    .getString().toUpperCase(Locale.ROOT);
+            sectionOverridesLabel = Component.translatable("enhancedsoundcontrol.menu.detail.section.overrides")
+                    .getString().toUpperCase(Locale.ROOT);
+            metaLabelWidth = -1;
+            Arrays.fill(PERCENT_CACHE, null);
+        }
+    }
+
+    private void refreshIslandOptions(Identifier sound) {
         VisitedIslands visited = EnhancedSoundControl.VISITED_ISLANDS;
         SoundScope here = EnhancedSoundControl.ISLANDS.currentIsland();
+        SoundMode mode = state.mode();
+        SoundSettings settings = EnhancedSoundControl.SOUND_SETTINGS.snapshot();
+        int visitedVersion = visited.version();
+        if (sound.equals(optionsForSound) && mode == optionsForMode && settings == optionsForSettings
+                && Objects.equals(here, optionsForHere) && visitedVersion == optionsForVisitedVersion) {
+            return;
+        }
+        optionsForSound = sound;
+        optionsForMode = mode;
+        optionsForSettings = settings;
+        optionsForHere = here;
+        optionsForVisitedVersion = visitedVersion;
         TreeSet<String> others = new TreeSet<>(Comparator.comparing(visited::name).thenComparing(island -> island));
         others.addAll(VisitedIslands.KNOWN_ISLANDS);
         others.addAll(visited.islands());
@@ -329,7 +428,7 @@ public class SoundDetailPanel extends AbstractComponent {
             others.remove(here.island());
         }
         options.addAll(others);
-        return options;
+        islandOptions = options;
     }
 
     private Set<String> overrides(Identifier sound) {
@@ -348,18 +447,47 @@ public class SoundDetailPanel extends AbstractComponent {
     private Component editingSummary() {
         Set<String> picked = state.selectedIslands();
         if (picked.isEmpty()) {
-            return Component.translatable("enhancedsoundcontrol.menu.detail.everywhere");
+            return EVERYWHERE_LABEL;
         }
+        int islandsVersion = state.selectedIslandsVersion();
+        SoundScope here = EnhancedSoundControl.ISLANDS.currentIsland();
+        int visitedVersion = EnhancedSoundControl.VISITED_ISLANDS.version();
+        Language language = Language.getInstance();
+        if (islandsVersion == editingSummaryIslandsVersion && Objects.equals(here, editingSummaryHere)
+                && visitedVersion == editingSummaryVisitedVersion && language == editingSummaryLanguage) {
+            return editingSummaryCache;
+        }
+        editingSummaryIslandsVersion = islandsVersion;
+        editingSummaryHere = here;
+        editingSummaryVisitedVersion = visitedVersion;
+        editingSummaryLanguage = language;
         if (picked.size() > 2) {
-            return Component.translatable("enhancedsoundcontrol.menu.detail.islands_count", picked.size());
+            editingSummaryCache = Component.translatable("enhancedsoundcontrol.menu.detail.islands_count", picked.size());
+            return editingSummaryCache;
         }
-        List<String> ordered = islandOptions.stream().filter(picked::contains).toList();
-        if (ordered.isEmpty()) {
-            ordered = List.copyOf(picked);
+        String first = null;
+        String second = null;
+        for (String option : islandOptions) {
+            if (picked.contains(option)) {
+                if (first == null) {
+                    first = option;
+                } else {
+                    second = option;
+                    break;
+                }
+            }
         }
-        Component first = islandOptionName(ordered.getFirst());
-        return ordered.size() == 1 ? first
-                : Component.translatable("enhancedsoundcontrol.menu.detail.islands_pair", first, islandOptionName(ordered.get(1)));
+        if (first == null) {
+            Iterator<String> it = picked.iterator();
+            first = it.next();
+            if (it.hasNext()) {
+                second = it.next();
+            }
+        }
+        Component firstName = islandOptionName(first);
+        editingSummaryCache = second == null ? firstName
+                : Component.translatable("enhancedsoundcontrol.menu.detail.islands_pair", firstName, islandOptionName(second));
+        return editingSummaryCache;
     }
 
     /**
@@ -472,43 +600,56 @@ public class SoundDetailPanel extends AbstractComponent {
             showButton.setTooltip(tooltip);
         }
 
+        syncLanguage();
+        if (metaLabelWidth < 0) {
+            metaLabelWidth = Math.max(font.width(CATEGORY_LABEL), font.width(ID_LABEL));
+        }
         CatalogEntry entry = catalog.entryFor(selected);
-        String name = entry.plainName();
+        int valueX = x + metaLabelWidth;
+        String heardText = heardLine(selected, heard);
+        Language language = Language.getInstance();
+        if (!selected.equals(headerForSound) || textWidth != headerForWidth || language != headerForLanguage) {
+            headerForSound = selected;
+            headerForWidth = textWidth;
+            headerForLanguage = language;
+            headerShownName = Text.ellipsize(font, entry.plainName(), textWidth / NAME_SCALE);
+            headerShownId = Text.ellipsize(font, SoundIds.display(selected), textWidth - metaLabelWidth);
+            headerForHeard = null;
+        }
+        if (!heardText.equals(headerForHeard)) {
+            headerForHeard = heardText;
+            headerShownHeard = Text.ellipsize(font, heardText, textWidth);
+        }
+
         int nameHeight = NAME_SCALE * font.lineHeight;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(NAME_SCALE, NAME_SCALE);
-        graphics.text(font, Text.ellipsize(font, name, textWidth / NAME_SCALE), 0, 0, Palette.TEXT, false);
+        graphics.text(font, headerShownName, 0, 0, Palette.TEXT, false);
         graphics.pose().popMatrix();
         int metaY = y + nameHeight + 3;
-        Component categoryLabel = Component.translatable("enhancedsoundcontrol.menu.list.category_label")
-                .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
-        Component idLabel = Component.translatable("enhancedsoundcontrol.menu.list.id_label")
-                .withStyle(style -> style.withBold(true).withColor(Palette.rgb(Palette.TEXT_SECONDARY)));
-        int valueX = x + Math.max(font.width(categoryLabel), font.width(idLabel));
 
-        graphics.text(font, categoryLabel, x, metaY, Palette.TEXT, false);
+        graphics.text(font, CATEGORY_LABEL, x, metaY, Palette.TEXT, false);
         String category = SoundRow.categoryLabel(entry.categories());
         if (!category.isEmpty()) {
             Pill.draw(graphics, font, category, valueX, metaY, false);
         }
 
         int idY = metaY + LINE;
-        graphics.text(font, idLabel, x, idY, Palette.TEXT, false);
-        String id = SoundIds.display(selected);
-        graphics.text(font, Text.ellipsize(font, id, x + textWidth - valueX), valueX, idY, Palette.TEXT_MUTED, false);
+        graphics.text(font, ID_LABEL, x, idY, Palette.TEXT, false);
+        graphics.text(font, headerShownId, valueX, idY, Palette.TEXT_MUTED, false);
 
-        graphics.text(font, Text.ellipsize(font, heardLine(selected), textWidth), x, idY + LINE, Palette.TEXT_MUTED, false);
+        graphics.text(font, headerShownHeard, x, idY + LINE, Palette.TEXT_MUTED, false);
 
         int top = getTotalY();
         if (scopeDividerY >= 0) {
-            extractSection(graphics, font, "scope", top + scopeDividerY);
+            extractSection(graphics, font, sectionScopeLabel, top + scopeDividerY);
         }
-        extractSection(graphics, font, "playback", top + playbackDividerY);
+        extractSection(graphics, font, sectionPlaybackLabel, top + playbackDividerY);
         extractTweakRows(graphics, font, x, mouseX, mouseY);
         if (skyBlock) {
             extractScope(graphics, font, selected, x, textWidth);
-            extractSection(graphics, font, "overrides", top + overridesDividerY);
+            extractSection(graphics, font, sectionOverridesLabel, top + overridesDividerY);
             extractOverrides(graphics, font, selected, x, textWidth, viewTop, viewBottom);
         } else {
             extractIslandNote(graphics, font, selected, x, textWidth);
@@ -558,15 +699,17 @@ public class SoundDetailPanel extends AbstractComponent {
      */
     private void extractTweakRows(GuiGraphicsExtractor graphics, Font font, int x, int mouseX, int mouseY) {
         int numberRight = getTotalX() + contentRight() - ResetButton.SIZE - GAP;
-        for (TweakRow row : tweakRows) {
+        for (int i = 0; i < tweakRows.size(); i++) {
+            TweakRow row = tweakRows.get(i);
             int rowTop = getTotalY() + row.y();
             int textY = rowTop + (SLIDER_HEIGHT - font.lineHeight) / 2 + 1;
             graphics.text(font, row.label(), x, textY, Palette.TEXT_SECONDARY, false);
             boolean mixed = row.slider().isMixed();
-            row.slider().setTooltip(mixed ? MIXED_TOOLTIP : null);
-            String number = mixed
-                    ? Component.translatable("enhancedsoundcontrol.menu.detail.mixed").getString()
-                    : percent(row.slider().shownPercent());
+            if (mixed != tweakMixedTooltip[i]) {
+                tweakMixedTooltip[i] = mixed;
+                row.slider().setTooltip(mixed ? MIXED_TOOLTIP : null);
+            }
+            String number = mixed ? mixedLabel : percent(row.slider().shownPercent());
             int numberWidth = font.width(number);
             int numberX = numberRight - numberWidth;
             boolean changed = mixed || anyChanged(row.field());
@@ -580,32 +723,39 @@ public class SoundDetailPanel extends AbstractComponent {
     }
 
     private static String percent(int value) {
+        syncLanguage();
+        if (value >= 0 && value < PERCENT_CACHE.length) {
+            String cached = PERCENT_CACHE[value];
+            if (cached == null) {
+                cached = Component.translatable("enhancedsoundcontrol.menu.detail.percent", value).getString();
+                PERCENT_CACHE[value] = cached;
+            }
+            return cached;
+        }
         return Component.translatable("enhancedsoundcontrol.menu.detail.percent", value).getString();
     }
 
     /**
      * A section's divider across the content and its small grey caps label.
      */
-    private void extractSection(GuiGraphicsExtractor graphics, Font font, String name, int dividerY) {
+    private void extractSection(GuiGraphicsExtractor graphics, Font font, String label, int dividerY) {
         graphics.fill(getTotalX() + PADDING, dividerY, getTotalX() + contentRight(), dividerY + 1,
                 Palette.DIVIDER);
-        String label = Component.translatable("enhancedsoundcontrol.menu.detail.section." + name).getString()
-                .toUpperCase(Locale.ROOT);
         graphics.text(font, label, getTotalX() + PADDING, dividerY + 1 + SECTION_LABEL_GAP, Palette.TEXT_FAINT, false);
     }
 
     private void extractScope(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x, int textWidth) {
-        islandOptions = islandOptions(selected);
+        refreshIslandOptions(selected);
         Set<String> picked = state.selectedIslands();
 
         int top = getTotalY();
-        graphics.text(font, Component.translatable("enhancedsoundcontrol.menu.detail.editing"),
+        graphics.text(font, EDITING_LABEL,
                 x, top + editingY + (Dropdown.HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_SECONDARY, false);
 
         boolean accent = false;
         Component status;
         if (picked.isEmpty()) {
-            status = Component.translatable("enhancedsoundcontrol.menu.detail.status.everywhere");
+            status = STATUS_EVERYWHERE;
         } else if (picked.size() == 1) {
             String only = picked.iterator().next();
             boolean ownValues = EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected,
@@ -614,12 +764,18 @@ public class SoundDetailPanel extends AbstractComponent {
             String island = EnhancedSoundControl.VISITED_ISLANDS.name(only);
             status = ownValues
                     ? Component.translatable("enhancedsoundcontrol.menu.detail.status.own", island)
-                    : Component.translatable("enhancedsoundcontrol.menu.detail.status.using_everywhere");
+                    : STATUS_USING_EVERYWHERE;
         } else {
             boolean mixed = uniformValue(SoundTweak::volume) == PercentSlider.MIXED
                     || uniformValue(SoundTweak::frequency) == PercentSlider.MIXED;
-            boolean anyOwn = picked.stream().anyMatch(island ->
-                    EnhancedSoundControl.SOUND_SETTINGS.hasValue(state.mode(), selected, SoundScope.ofIsland(island)));
+            boolean anyOwn = false;
+            SoundMode mode = state.mode();
+            for (String island : picked) {
+                if (EnhancedSoundControl.SOUND_SETTINGS.hasValue(mode, selected, SoundScope.ofIsland(island))) {
+                    anyOwn = true;
+                    break;
+                }
+            }
             accent = mixed || anyOwn;
             if (mixed) {
                 status = Component.translatable("enhancedsoundcontrol.menu.detail.status.multi_mixed", picked.size());
@@ -642,9 +798,24 @@ public class SoundDetailPanel extends AbstractComponent {
     private void extractOverrides(GuiGraphicsExtractor graphics, Font font, Identifier selected, int x,
                                   int textWidth, int viewTop, int viewBottom) {
         VisitedIslands visited = EnhancedSoundControl.VISITED_ISLANDS;
-        shownOverrides = overrides(selected).stream()
-                .sorted(Comparator.comparing(visited::name).thenComparing(island -> island))
-                .toList();
+        SoundMode mode = state.mode();
+        SoundSettings settings = EnhancedSoundControl.SOUND_SETTINGS.snapshot();
+        int visitedVersion = visited.version();
+        if (!selected.equals(overridesForSound) || mode != overridesForMode || settings != overridesForSettings
+                || visitedVersion != overridesForVisitedVersion) {
+            overridesForSound = selected;
+            overridesForMode = mode;
+            overridesForSettings = settings;
+            overridesForVisitedVersion = visitedVersion;
+            Set<String> rawOverrides = overrides(selected);
+            if (rawOverrides.isEmpty()) {
+                shownOverrides = List.of();
+            } else {
+                List<String> sorted = new ArrayList<>(rawOverrides);
+                sorted.sort(Comparator.comparing(visited::name).thenComparing(island -> island));
+                shownOverrides = sorted;
+            }
+        }
         ensureRemoveButtons(shownOverrides.size());
         for (int i = 0; i < removeButtons.size(); i++) {
             ButtonWidget remove = removeButtons.get(i);
@@ -655,7 +826,7 @@ public class SoundDetailPanel extends AbstractComponent {
         }
         int top = getTotalY() + overridesY;
         if (shownOverrides.isEmpty()) {
-            graphics.text(font, Component.translatable("enhancedsoundcontrol.menu.detail.overrides.none"),
+            graphics.text(font, OVERRIDES_NONE_LABEL,
                     x, top + (BUTTON_HEIGHT - font.lineHeight) / 2 + 1, Palette.TEXT_MUTED, false);
             return;
         }
@@ -671,39 +842,43 @@ public class SoundDetailPanel extends AbstractComponent {
      * With nothing selected: a large note, what to do, and how many sounds are edited in this mode.
      */
     private void extractEmptyState(GuiGraphicsExtractor graphics, Font font, int textWidth, int viewHeight) {
-        List<FormattedCharSequence> heading = font.split(
-                Component.translatable("enhancedsoundcontrol.menu.detail.none"), textWidth);
-        List<FormattedCharSequence> hint = font.split(
-                Component.translatable("enhancedsoundcontrol.menu.detail.empty.hint"),
-                Math.min(textWidth, EMPTY_HINT_WIDTH));
-        int edited = EnhancedSoundControl.SOUND_SETTINGS.edited(state.mode()).size();
-        Component mode = Component.translatable("enhancedsoundcontrol.mode." + state.mode().id());
-        Component summary = switch (edited) {
-            case 0 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.none", mode);
-            case 1 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.one", mode);
-            default -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited", edited, mode);
-        };
-        List<FormattedCharSequence> summaryLines = font.split(summary, textWidth);
+        SoundMode mode = state.mode();
+        int edited = EnhancedSoundControl.SOUND_SETTINGS.edited(mode).size();
+        Language language = Language.getInstance();
+        if (textWidth != emptyTextWidth || edited != emptyEdited || mode != emptyMode || language != emptyLanguage) {
+            emptyTextWidth = textWidth;
+            emptyEdited = edited;
+            emptyMode = mode;
+            emptyLanguage = language;
+            emptyHeadingLines = font.split(EMPTY_HEADING, textWidth);
+            emptyHintLines = font.split(EMPTY_HINT, Math.min(textWidth, EMPTY_HINT_WIDTH));
+            Component modeName = Component.translatable("enhancedsoundcontrol.mode." + mode.id());
+            Component summary = switch (edited) {
+                case 0 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.none", modeName);
+                case 1 -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited.one", modeName);
+                default -> Component.translatable("enhancedsoundcontrol.menu.detail.empty.edited", edited, modeName);
+            };
+            emptySummaryLines = font.split(summary, textWidth);
+        }
 
         int noteHeight = EMPTY_NOTE_SCALE * font.lineHeight;
-        int blockHeight = noteHeight + GAP * 2 + heading.size() * LINE + GAP + hint.size() * LINE + GAP * 2
-                + summaryLines.size() * LINE;
+        int blockHeight = noteHeight + GAP * 2 + emptyHeadingLines.size() * LINE + GAP + emptyHintLines.size() * LINE
+                + GAP * 2 + emptySummaryLines.size() * LINE;
         int centerX = getTotalX() + getWidth() / 2;
         int y = getTotalY() + (viewHeight - blockHeight) / 2;
 
         graphics.pose().pushMatrix();
         graphics.pose().translate(centerX, y);
         graphics.pose().scale(EMPTY_NOTE_SCALE, EMPTY_NOTE_SCALE);
-        graphics.centeredText(font, Component.translatable("enhancedsoundcontrol.menu.detail.empty.icon"), 0, 0,
-                Palette.TEXT_FAINT);
+        graphics.centeredText(font, EMPTY_ICON, 0, 0, Palette.TEXT_FAINT);
         graphics.pose().popMatrix();
         y += noteHeight + GAP * 2;
 
-        y = centeredLines(graphics, font, heading, centerX, y, Palette.TEXT);
+        y = centeredLines(graphics, font, emptyHeadingLines, centerX, y, Palette.TEXT);
         y += GAP;
-        y = centeredLines(graphics, font, hint, centerX, y, Palette.TEXT_MUTED);
+        y = centeredLines(graphics, font, emptyHintLines, centerX, y, Palette.TEXT_MUTED);
         y += GAP * 2;
-        centeredLines(graphics, font, summaryLines, centerX, y, Palette.TEXT_FAINT);
+        centeredLines(graphics, font, emptySummaryLines, centerX, y, Palette.TEXT_FAINT);
     }
 
     /**
@@ -718,12 +893,40 @@ public class SoundDetailPanel extends AbstractComponent {
         return y;
     }
 
-    private static String heardLine(Identifier sound) {
-        HeardSound heard = EnhancedSoundControl.PLAY_LOG.heard(sound);
+    private String heardLine(Identifier sound, @Nullable HeardSound heard) {
+        Language language = Language.getInstance();
         if (heard == null) {
-            return Component.translatable("enhancedsoundcontrol.menu.detail.not_heard").getString();
+            if (!sound.equals(heardSoundId) || heardPlay != null || language != heardLanguage) {
+                heardSoundId = sound;
+                heardPlay = null;
+                heardCount = -1;
+                heardSeconds = -1;
+                heardFrom = null;
+                heardWorld = -1;
+                heardLanguage = language;
+                heardLineCache = Component.translatable("enhancedsoundcontrol.menu.detail.not_heard").getString();
+            }
+            return heardLineCache;
         }
-        return Component.translatable("enhancedsoundcontrol.menu.detail.heard",
-                PlayDescription.summarize(heard, Minecraft.getInstance().player, Util.getMillis())).getString();
+        long now = Util.getMillis();
+        SoundPlay last = heard.last();
+        long seconds = (now - last.time()) / 1000;
+        LocalPlayer player = Minecraft.getInstance().player;
+        Vec3 from = player != null ? player.position() : null;
+        int world = EnhancedSoundControl.PLAY_LOG.world();
+        if (!sound.equals(heardSoundId) || heardCount != heard.count() || heardPlay != last
+                || heardSeconds != seconds || !Objects.equals(heardFrom, from) || heardWorld != world
+                || language != heardLanguage) {
+            heardSoundId = sound;
+            heardCount = heard.count();
+            heardPlay = last;
+            heardSeconds = seconds;
+            heardFrom = from;
+            heardWorld = world;
+            heardLanguage = language;
+            heardLineCache = Component.translatable("enhancedsoundcontrol.menu.detail.heard",
+                    PlayDescription.summarize(heard, player, now)).getString();
+        }
+        return heardLineCache;
     }
 }

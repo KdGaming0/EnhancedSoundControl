@@ -4,6 +4,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.google.gson.*;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -12,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * The SkyBlock islands the player has been to, by island key ({@code hub}, {@code garden}), with the name
@@ -58,6 +58,9 @@ public final class VisitedIslands {
 
     private final Path file;
     private final SortedMap<String, String> islands = new TreeMap<>();
+    private final Map<String, String> nameCache = new HashMap<>();
+    private @Nullable Language nameCacheLanguage;
+    private int version;
     private boolean writable = true;
 
     public VisitedIslands(Path file) {
@@ -66,6 +69,8 @@ public final class VisitedIslands {
 
     public void load() {
         islands.clear();
+        nameCache.clear();
+        version++;
         if (Files.notExists(file)) {
             return;
         }
@@ -100,6 +105,10 @@ public final class VisitedIslands {
         return Collections.unmodifiableSet(islands.keySet());
     }
 
+    public int version() {
+        return version;
+    }
+
     /**
      * Records a visit. A blank name (Hypixel sent no map) never replaces a name already known.
      */
@@ -110,6 +119,8 @@ public final class VisitedIslands {
             return;
         }
         islands.put(island, stripped);
+        nameCache.remove(island);
+        version++;
         if (previous == null) {
             EnhancedSoundControl.LOGGER.info("First visit to SkyBlock island '{}' ({})", island, name);
         }
@@ -124,18 +135,48 @@ public final class VisitedIslands {
      * title case. Version 1 files and visits without a map have no name.
      */
     public String name(String island) {
+        Language language = Language.getInstance();
+        if (language != nameCacheLanguage) {
+            nameCacheLanguage = language;
+            nameCache.clear();
+        }
+        String cached = nameCache.get(island);
+        if (cached != null) {
+            return cached;
+        }
+        String resolved = resolveName(island, language);
+        nameCache.put(island, resolved);
+        return resolved;
+    }
+
+    private String resolveName(String island, Language language) {
         String name = islands.get(island);
         if (name != null && !name.isEmpty()) {
             return name;
         }
         String key = "enhancedsoundcontrol.island." + island;
-        if (Language.getInstance().has(key)) {
+        if (language.has(key)) {
             return Component.translatable(key).getString();
         }
-        return Arrays.stream(island.split("_"))
-                .filter(word -> !word.isEmpty())
-                .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1))
-                .collect(Collectors.joining(" "));
+        return titleCase(island);
+    }
+
+    private static String titleCase(String island) {
+        StringBuilder out = new StringBuilder(island.length());
+        boolean wordStart = true;
+        for (int i = 0; i < island.length(); i++) {
+            char c = island.charAt(i);
+            if (c == '_') {
+                wordStart = true;
+            } else {
+                if (wordStart && !out.isEmpty()) {
+                    out.append(' ');
+                }
+                out.append(wordStart ? Character.toUpperCase(c) : c);
+                wordStart = false;
+            }
+        }
+        return out.toString();
     }
 
     private void save() {

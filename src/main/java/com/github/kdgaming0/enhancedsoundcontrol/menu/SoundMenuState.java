@@ -20,12 +20,17 @@ public final class SoundMenuState {
      */
     private static final EnumMap<SoundView, SoundSort> SORTS = new EnumMap<>(SoundView.class);
 
+    private static final List<SoundScope> EVERYWHERE_ONLY = List.of(SoundScope.EVERYWHERE);
+
     private SoundView view = SoundView.RECENT;
     private String query = "";
     private final EnumSet<SoundSource> categories = EnumSet.noneOf(SoundSource.class);
     private boolean skyBlockMusic;
+    private int categoriesVersion;
     private @Nullable Identifier selected;
     private final Set<String> selectedIslands = new LinkedHashSet<>();
+    private int selectedIslandsVersion;
+    private @Nullable List<SoundScope> cachedEditingScopes;
 
     public SoundView view() {
         return view;
@@ -68,6 +73,7 @@ public final class SoundMenuState {
         if (!categories.remove(category)) {
             categories.add(category);
         }
+        categoriesVersion++;
     }
 
     public boolean skyBlockMusic() {
@@ -76,15 +82,26 @@ public final class SoundMenuState {
 
     public void toggleSkyBlockMusic() {
         skyBlockMusic = !skyBlockMusic;
+        categoriesVersion++;
     }
 
     public void setSkyBlockMusic(boolean skyBlockMusic) {
-        this.skyBlockMusic = skyBlockMusic;
+        if (this.skyBlockMusic != skyBlockMusic) {
+            this.skyBlockMusic = skyBlockMusic;
+            categoriesVersion++;
+        }
     }
 
     public void clearCategories() {
-        categories.clear();
-        skyBlockMusic = false;
+        if (!categories.isEmpty() || skyBlockMusic) {
+            categories.clear();
+            skyBlockMusic = false;
+            categoriesVersion++;
+        }
+    }
+
+    public int categoriesVersion() {
+        return categoriesVersion;
     }
 
     /**
@@ -99,7 +116,11 @@ public final class SoundMenuState {
      */
     public void select(@Nullable Identifier sound) {
         if (!Objects.equals(sound, selected)) {
-            selectedIslands.clear();
+            if (!selectedIslands.isEmpty()) {
+                selectedIslands.clear();
+                cachedEditingScopes = null;
+                selectedIslandsVersion++;
+            }
         }
         this.selected = sound;
     }
@@ -119,10 +140,20 @@ public final class SoundMenuState {
         if (!selectedIslands.remove(island)) {
             selectedIslands.add(island);
         }
+        cachedEditingScopes = null;
+        selectedIslandsVersion++;
     }
 
     public void clearSelectedIslands() {
-        selectedIslands.clear();
+        if (!selectedIslands.isEmpty()) {
+            selectedIslands.clear();
+            cachedEditingScopes = null;
+            selectedIslandsVersion++;
+        }
+    }
+
+    public int selectedIslandsVersion() {
+        return selectedIslandsVersion;
     }
 
     /**
@@ -130,9 +161,18 @@ public final class SoundMenuState {
      */
     public List<SoundScope> editingScopes() {
         if (selectedIslands.isEmpty()) {
-            return List.of(SoundScope.EVERYWHERE);
+            return EVERYWHERE_ONLY;
         }
-        return selectedIslands.stream().map(SoundScope::ofIsland).toList();
+        List<SoundScope> cached = cachedEditingScopes;
+        if (cached == null) {
+            List<SoundScope> scopes = new ArrayList<>(selectedIslands.size());
+            for (String island : selectedIslands) {
+                scopes.add(SoundScope.ofIsland(island));
+            }
+            cached = List.copyOf(scopes);
+            cachedEditingScopes = cached;
+        }
+        return cached;
     }
 
     /**

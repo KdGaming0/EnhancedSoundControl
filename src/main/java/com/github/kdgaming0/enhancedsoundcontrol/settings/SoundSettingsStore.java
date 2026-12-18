@@ -235,29 +235,23 @@ public final class SoundSettingsStore {
     }
 
     private static SoundSettings resetAllIslands(SoundSettings settings, SoundMode mode, Identifier sound) {
-        for (String island : settings.entry(mode, sound).islands().keySet()) {
-            settings = reset(settings, mode, sound, SoundScope.ofIsland(island));
+        SoundEntry entry = settings.entry(mode, sound);
+        if (entry.islands().isEmpty()) {
+            return settings;
         }
-        return settings;
+        return settings.withEntry(mode, sound, new SoundEntry(entry.everywhere(), Map.of()));
     }
 
     private static SoundSettings resetSound(SoundSettings settings, SoundMode mode, Identifier sound) {
-        settings = reset(settings, mode, sound, SoundScope.EVERYWHERE);
-        return resetAllIslands(settings, mode, sound);
+        return settings.withEntry(mode, sound, SoundEntry.EMPTY);
     }
 
     private static SoundSettings resetMode(SoundSettings settings, SoundMode mode) {
-        for (Identifier sound : settings.profile(mode).sounds().keySet()) {
-            settings = resetSound(settings, mode, sound);
-        }
-        return settings;
+        return settings.withProfile(mode, SoundProfile.EMPTY);
     }
 
     private static SoundSettings resetEverything(SoundSettings settings) {
-        for (SoundMode mode : SoundMode.values()) {
-            settings = resetMode(settings, mode);
-        }
-        return settings;
+        return SoundSettings.EMPTY;
     }
 
     /**

@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
@@ -24,8 +25,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 import static com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl.PLAY_LOG;
 
@@ -68,18 +67,25 @@ public class SoundRow extends AbstractComponent {
     private static final int MIN_NAME_WIDTH = 40;
     private static final int MIN_ID_WIDTH = 30;
 
+    /**
+     * Shared callbacks from the owning screen, avoiding per-row lambda allocations across the full catalog.
+     */
+    public interface Host {
+        boolean isSelected(Identifier id);
+
+        List<SoundSummary.Badge> badges(Identifier id);
+    }
+
     private final CatalogEntry entry;
-    private final BooleanSupplier selected;
-    private final Supplier<List<SoundSummary.Badge>> badges;
-    private final Supplier<HeardSound> heard;
+    private final Host host;
     private final @Nullable ResetButton resetButton;
     private final String name;
-    private final String id;
-    private final boolean showsId;
+    private @Nullable String id; // made lazily when first drawn: most rows never are
+    private boolean showsId;
     private final String category;
     private @Nullable FormattedCharSequence categoryText; // made when first drawn: most rows never are
     private int categoryWidth = -1;
-    private final String searchText;
+    private @Nullable String searchText;
 
     private @Nullable Layout layout;
     private int whenCount = -1;
@@ -92,23 +98,15 @@ public class SoundRow extends AbstractComponent {
     private @Nullable String whereCache;
 
     /**
-     * @param badges the settings badges beside the name, empty for an unedited sound
-     * @param heard  what was heard of the sound this session, or null when it wasn't
-     * @param reset  when not null, the row shows a reset button that runs it
+     * @param host  shared selection and badge lookup from the owning screen
+     * @param reset when not null, the row shows a reset button that runs it
      */
-    public SoundRow(CatalogEntry entry, int width, BooleanSupplier selected,
-                    Supplier<List<SoundSummary.Badge>> badges, Supplier<HeardSound> heard,
-                    @Nullable Runnable reset) {
+    public SoundRow(CatalogEntry entry, int width, Host host, @Nullable Runnable reset) {
         super(0, 0, width, HEIGHT);
         this.entry = entry;
-        this.selected = selected;
-        this.badges = badges;
-        this.heard = heard;
+        this.host = host;
         this.name = entry.plainName();
-        this.id = SoundIds.display(entry.id());
-        this.showsId = !id.equals(name); // no subtitle: the name already is the id
         this.category = categoryLabel(entry.categories());
-        this.searchText = SoundSearch.normalize(name + '\n' + entry.id());
         if (reset != null) {
             this.resetButton = new ResetButton(width - PADDING_X - ResetButton.SIZE, (HEIGHT - ResetButton.SIZE) / 2,
                     Component.translatable("enhancedsoundcontrol.menu.list.reset_sound"),
@@ -118,6 +116,13 @@ public class SoundRow extends AbstractComponent {
             addWidget(resetButton);
         } else {
             this.resetButton = null;
+        }
+    }
+
+    private void ensureDisplayId() {
+        if (this.id == null) {
+            this.id = SoundIds.display(entry.id());
+            this.showsId = !this.id.equals(name); // no subtitle: the name already is the id
         }
     }
 
@@ -151,7 +156,14 @@ public class SoundRow extends AbstractComponent {
      */
     static String categoryLabel(Set<SoundSource> categories) {
         syncLanguage();
-        return CATEGORY_LABELS.computeIfAbsent(Set.copyOf(categories), SoundRow::makeCategoryLabel);
+        String cached = CATEGORY_LABELS.get(categories);
+        if (cached != null) {
+            return cached;
+        }
+        Set<SoundSource> key = Set.copyOf(categories);
+        String label = makeCategoryLabel(key);
+        CATEGORY_LABELS.put(key, label);
+        return label;
     }
 
     private static String makeCategoryLabel(Set<SoundSource> categories) {
@@ -204,7 +216,15 @@ public class SoundRow extends AbstractComponent {
     }
 
     public boolean matches(SoundSearch search) {
-        return search.matches(searchText);
+        if (search.isEmpty()) {
+            return true;
+        }
+        String text = this.searchText;
+        if (text == null) {
+            text = SoundSearch.normalize(name + '\n' + entry.id());
+            this.searchText = text;
+        }
+        return search.matches(text);
     }
 
     @Override
@@ -227,7 +247,7 @@ public class SoundRow extends AbstractComponent {
         int bottom = y + getHeight();
         boolean hovered = isHovered(mouseX, mouseY, parentHeight);
 
-        boolean isSelected = selected.getAsBoolean();
+        boolean isSelected = host.isSelected(entry.id());
         if (hovered || isSelected) {
             graphics.fill(x, y, right, bottom, Palette.HOVER);
         }
@@ -240,7 +260,7 @@ public class SoundRow extends AbstractComponent {
 
         Font font = Minecraft.getInstance().font;
         long now = Util.getMillis();
-        HeardSound heardSound = heard.get();
+        HeardSound heardSound = PLAY_LOG.heard(entry.id());
         if (heardSound != null && PlayDescription.isJustNow(heardSound, now)) {
             int dotY = y + LINE_1_Y + (font.lineHeight - DOT_SIZE) / 2 - 1;
             graphics.fill(x + DOT_X, dotY, x + DOT_X + DOT_SIZE, dotY + DOT_SIZE, Palette.TEXT_MUTED);
@@ -248,12 +268,12 @@ public class SoundRow extends AbstractComponent {
 
         int left = x + GUTTER;
         int textRight = right - PADDING_X - (resetButton != null ? ResetButton.SIZE + GAP : 0);
-        Layout layout = layout(font, heardSound, badges.get(), textRight - left, now);
+        Layout layout = layout(font, heardSound, host.badges(entry.id()), textRight - left, now);
 
         int line1 = y + LINE_1_Y;
         graphics.text(font, layout.whenText, textRight - layout.whenWidth, line1, Palette.TEXT_MUTED, false);
         graphics.text(font, layout.nameText, left, line1, Palette.TEXT, false);
-        drawBadges(graphics, font, layout.badges, left + layout.nameWidth + GAP, line1);
+        drawBadges(graphics, font, layout.badges, layout.badgeWidths, left + layout.nameWidth + GAP, line1);
 
         int line2 = y + LINE_2_Y;
         syncLanguage();
@@ -307,6 +327,7 @@ public class SoundRow extends AbstractComponent {
 
         // Line 2: "Category: <cat>"  "Sound ID: <id>"  and where it played on the right. The id gives way first.
         syncLanguage();
+        ensureDisplayId();
         if (categoryText == null) {
             categoryText = category.isEmpty() ? FormattedCharSequence.EMPTY
                     : FormattedCharSequence.composite(categoryPrefix,
@@ -330,9 +351,13 @@ public class SoundRow extends AbstractComponent {
             }
         }
 
+        int[] badgeWidths = new int[shownBadges.size()];
+        for (int i = 0; i < shownBadges.size(); i++) {
+            badgeWidths[i] = Pill.width(font, shownBadges.get(i).text());
+        }
         Layout fresh = new Layout(when, where, rowBadges, textWidth, visualOrder(fittedWhen), whenWidth,
-                visualOrder(shownName), font.width(shownName), shownBadges, badgesCut, visualOrder(fittedWhere),
-                whereWidth, idText, idLeft, cut);
+                visualOrder(shownName), font.width(shownName), shownBadges, badgeWidths, badgesCut,
+                visualOrder(fittedWhere), whereWidth, idText, idLeft, cut);
         this.layout = fresh;
         return fresh;
     }
@@ -375,7 +400,7 @@ public class SoundRow extends AbstractComponent {
      */
     private record Layout(String fullWhen, String fullWhere, List<SoundSummary.Badge> fullBadges, int textWidth,
                           FormattedCharSequence whenText, int whenWidth, FormattedCharSequence nameText,
-                          int nameWidth, List<SoundSummary.Badge> badges, boolean badgesCut,
+                          int nameWidth, List<SoundSummary.Badge> badges, int[] badgeWidths, boolean badgesCut,
                           FormattedCharSequence whereText, int whereWidth, FormattedCharSequence idText,
                           int idLeft, boolean cut) {
     }
@@ -448,10 +473,11 @@ public class SoundRow extends AbstractComponent {
      * Draws the badges left to right from {@code left}.
      */
     private static void drawBadges(GuiGraphicsExtractor graphics, Font font, List<SoundSummary.Badge> badges,
-                                   int left, int textY) {
+                                   int[] widths, int left, int textY) {
         int x = left;
-        for (SoundSummary.Badge badge : badges) {
-            x += Pill.draw(graphics, font, badge.text(), x, textY, badge.muted()) + PILL_GAP;
+        for (int i = 0; i < badges.size(); i++) {
+            SoundSummary.Badge badge = badges.get(i);
+            x += Pill.draw(graphics, font, badge.text(), x, textY, badge.muted(), widths[i]) + PILL_GAP;
         }
     }
 

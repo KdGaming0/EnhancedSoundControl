@@ -79,6 +79,10 @@ java {
 }
 
 tasks {
+    withType<JavaCompile>().configureEach {
+        options.debugOptions.debugLevel = "source,lines"
+    }
+
     processResources {
         fun MutableMap<String, String>.register(key: String, property: String) {
             val value: String = sc.properties[property]
