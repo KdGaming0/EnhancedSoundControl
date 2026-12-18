@@ -1,7 +1,7 @@
 plugins {
     id("dev.kikugie.stonecutter")
     id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
-    id("net.neoforged.moddev") version "2.0.150" apply false
+    id("net.neoforged.moddev") version "2.0.151" apply false
 }
 
 stonecutter active "26.3-fabric"
