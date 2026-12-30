@@ -31,6 +31,6 @@
     "minecraft": "${minecraft}",
     "fabric-api": "*",
     "midnightlib": ">=1.10.0",
-    "uilib": ">=${uilib}"
+    "enhanced_ui": ">=${enhanced_ui}"
   }
 }

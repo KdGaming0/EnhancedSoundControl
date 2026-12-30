@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.MobCategory;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -77,13 +76,6 @@ public final class SoundCatalog {
     }
 
     /**
-     * The entry for a sound id, or null when the game doesn't know that sound.
-     */
-    public @Nullable CatalogEntry get(Identifier id) {
-        return byId.get(id);
-    }
-
-    /**
      * The entry for a sound id, or a stand-in named by its id when the game doesn't know the sound
      * (e.g. a setting left over from a removed mod or resource pack).
      */
@@ -91,10 +83,6 @@ public final class SoundCatalog {
         CatalogEntry entry = byId.get(id);
         return entry != null ? entry : new CatalogEntry(id, Component.literal(SoundIds.display(id)),
                 singletonCategory(guessCategory(id)));
-    }
-
-    public int size() {
-        return entries.size();
     }
 
     private static Component nameOf(WeighedSoundEvents event, Identifier id) {

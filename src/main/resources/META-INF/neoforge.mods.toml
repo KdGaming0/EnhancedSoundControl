@@ -30,9 +30,9 @@ ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.${id}]]
-modId = "uilib"
+modId = "enhanced_ui"
 type = "required"
-versionRange = "[${uilib},)"
+versionRange = "[${enhanced_ui},)"
 ordering = "NONE"
 side = "CLIENT"
 

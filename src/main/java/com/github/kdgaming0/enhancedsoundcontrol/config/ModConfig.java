@@ -4,6 +4,7 @@ import com.github.kdgaming0.enhancedsoundcontrol.EnhancedSoundControl;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenu;
 import com.github.kdgaming0.enhancedsoundcontrol.menu.SoundMenuScreen;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
+import com.github.kdgaming0.enhancedui.UiThemeMode;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -21,6 +22,7 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 public class ModConfig extends MidnightConfig {
 
@@ -53,6 +55,9 @@ public class ModConfig extends MidnightConfig {
 
     @Comment(centered = true)
     public static Comment soundMenuHeader;
+
+    @Entry
+    public static UiThemeMode menuTheme = UiThemeMode.TRANSPARENT;
 
     @Entry
     public static ModifierKey modifierKey = ModifierKey.LEFT_ALT;
@@ -123,6 +128,20 @@ public class ModConfig extends MidnightConfig {
         }
     }
 
+    /**
+     * Gson loads a name it does not know as null, such as after a typo or from another version of the mod. Those
+     * settings go back to their default.
+     */
+    @Override
+    public void loadValuesFromJson() {
+        super.loadValuesFromJson();
+        soundMode = Objects.requireNonNullElse(soundMode, SoundMode.NORMAL);
+        listedVolumeBase = Objects.requireNonNullElse(listedVolumeBase, ListedVolumeBase.VANILLA_SLIDERS);
+        menuTheme = Objects.requireNonNullElse(menuTheme, UiThemeMode.TRANSPARENT);
+        modifierKey = Objects.requireNonNullElse(modifierKey, ModifierKey.LEFT_ALT);
+        notice = Objects.requireNonNullElse(notice, Notice.UNDECIDED);
+    }
+
     @Override
     public void onTabInit(String tabName, MidnightConfigListWidget list, MidnightConfigScreen screen) {
         Button button = Button.builder(Component.translatable("enhancedsoundcontrol.midnightconfig.openSoundMenu"),
@@ -169,6 +188,11 @@ public class ModConfig extends MidnightConfig {
         } catch (IOException | RuntimeException e) {
             return false;
         }
+    }
+
+    public static void setMenuTheme(UiThemeMode theme) {
+        menuTheme = theme;
+        MidnightConfig.write(EnhancedSoundControl.MOD_ID);
     }
 
     public static SoundMode activeMode() {

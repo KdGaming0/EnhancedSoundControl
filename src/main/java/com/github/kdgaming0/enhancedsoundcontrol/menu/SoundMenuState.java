@@ -24,13 +24,11 @@ public final class SoundMenuState {
 
     private SoundView view = SoundView.RECENT;
     private String query = "";
-    private final EnumSet<SoundSource> categories = EnumSet.noneOf(SoundSource.class);
+    private Set<SoundSource> categories = Set.of();
     private boolean skyBlockMusic;
-    private int categoriesVersion;
     private @Nullable Identifier selected;
-    private final Set<String> selectedIslands = new LinkedHashSet<>();
-    private int selectedIslandsVersion;
-    private @Nullable List<SoundScope> cachedEditingScopes;
+    private Set<String> selectedIslands = Set.of();
+    private List<SoundScope> editingScopes = EVERYWHERE_ONLY;
 
     public SoundView view() {
         return view;
@@ -63,17 +61,20 @@ public final class SoundMenuState {
     }
 
     /**
-     * The categories picked in the filter. Empty means every category.
+     * The categories picked in the filter, in vanilla's order. Empty means every category. Never changes: picking
+     * another one makes a new set.
      */
     public Set<SoundSource> categories() {
-        return Collections.unmodifiableSet(categories);
+        return categories;
     }
 
     public void toggleCategory(SoundSource category) {
-        if (!categories.remove(category)) {
-            categories.add(category);
+        Set<SoundSource> changed = EnumSet.noneOf(SoundSource.class);
+        changed.addAll(categories);
+        if (!changed.remove(category)) {
+            changed.add(category);
         }
-        categoriesVersion++;
+        categories = Collections.unmodifiableSet(changed);
     }
 
     public boolean skyBlockMusic() {
@@ -82,26 +83,19 @@ public final class SoundMenuState {
 
     public void toggleSkyBlockMusic() {
         skyBlockMusic = !skyBlockMusic;
-        categoriesVersion++;
-    }
-
-    public void setSkyBlockMusic(boolean skyBlockMusic) {
-        if (this.skyBlockMusic != skyBlockMusic) {
-            this.skyBlockMusic = skyBlockMusic;
-            categoriesVersion++;
-        }
     }
 
     public void clearCategories() {
-        if (!categories.isEmpty() || skyBlockMusic) {
-            categories.clear();
-            skyBlockMusic = false;
-            categoriesVersion++;
-        }
+        categories = Set.of();
+        skyBlockMusic = false;
     }
 
-    public int categoriesVersion() {
-        return categoriesVersion;
+    /**
+     * Forgets the choices that are only offered on SkyBlock.
+     */
+    public void clearSkyBlockChoices() {
+        clearSelectedIslands();
+        skyBlockMusic = false;
     }
 
     /**
@@ -116,63 +110,40 @@ public final class SoundMenuState {
      */
     public void select(@Nullable Identifier sound) {
         if (!Objects.equals(sound, selected)) {
-            if (!selectedIslands.isEmpty()) {
-                selectedIslands.clear();
-                cachedEditingScopes = null;
-                selectedIslandsVersion++;
-            }
+            clearSelectedIslands();
         }
         this.selected = sound;
     }
 
     /**
-     * The islands picked in the Editing selector (SkyBlock only). Empty means editing Everywhere.
+     * The islands picked in the Editing selector (SkyBlock only), first picked first. Empty means editing Everywhere.
      */
     public Set<String> selectedIslands() {
-        return Collections.unmodifiableSet(selectedIslands);
-    }
-
-    public boolean isEditingEverywhere() {
-        return selectedIslands.isEmpty();
+        return selectedIslands;
     }
 
     public void toggleIsland(String island) {
-        if (!selectedIslands.remove(island)) {
-            selectedIslands.add(island);
+        Set<String> changed = new LinkedHashSet<>(selectedIslands);
+        if (!changed.remove(island)) {
+            changed.add(island);
         }
-        cachedEditingScopes = null;
-        selectedIslandsVersion++;
+        setSelectedIslands(changed);
     }
 
     public void clearSelectedIslands() {
-        if (!selectedIslands.isEmpty()) {
-            selectedIslands.clear();
-            cachedEditingScopes = null;
-            selectedIslandsVersion++;
-        }
+        setSelectedIslands(Set.of());
     }
 
-    public int selectedIslandsVersion() {
-        return selectedIslandsVersion;
+    private void setSelectedIslands(Set<String> islands) {
+        selectedIslands = Collections.unmodifiableSet(islands);
+        editingScopes = islands.isEmpty() ? EVERYWHERE_ONLY : islands.stream().map(SoundScope::ofIsland).toList();
     }
 
     /**
      * The scopes the sliders edit: Everywhere when no islands are checked, else each checked island.
      */
     public List<SoundScope> editingScopes() {
-        if (selectedIslands.isEmpty()) {
-            return EVERYWHERE_ONLY;
-        }
-        List<SoundScope> cached = cachedEditingScopes;
-        if (cached == null) {
-            List<SoundScope> scopes = new ArrayList<>(selectedIslands.size());
-            for (String island : selectedIslands) {
-                scopes.add(SoundScope.ofIsland(island));
-            }
-            cached = List.copyOf(scopes);
-            cachedEditingScopes = cached;
-        }
-        return cached;
+        return editingScopes;
     }
 
     /**

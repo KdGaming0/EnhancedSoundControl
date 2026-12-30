@@ -5,7 +5,8 @@ plugins {
 }
 
 // Projects are `<minecraft>-<loader>`; read the `["<minecraft>"]` section of stonecutter.properties.toml
-sc.properties.tags(listOf(sc.current.project.substringBeforeLast('-')))
+val minecraftSection: String = sc.current.project.substringBeforeLast('-')
+sc.properties.tags(listOf(minecraftSection))
 
 // DO NOT set group = ...!
 version = "${property("mod.version")}+${sc.current.version}-fabric"
@@ -46,15 +47,16 @@ repositories {
         url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1")
     }
 
+    // Enhanced UI is only published there
     exclusiveContent {
         forRepository {
             maven {
-                name = "DAQEM Studios Maven"
-                url = uri("https://maven.daqem.com/releases")
+                name = "KdHub"
+                url = uri("https://maven.kdhub.dev/releases")
             }
         }
         filter {
-            includeGroup("com.daqem.uilib")
+            includeGroup("com.github.kdgaming0")
         }
     }
 
@@ -86,7 +88,11 @@ dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     implementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     implementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-    implementation("com.daqem.uilib:uilib-fabric:${property("deps.uilib_version")}")
+
+    val enhancedUi = "com.github.kdgaming0:enhanced-ui-fabric:" +
+            "${property("deps.enhanced_ui")}+$minecraftSection"
+    implementation(enhancedUi)
+    include(enhancedUi)
 
     implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-fabric")
     include("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-fabric")
@@ -153,7 +159,7 @@ tasks {
             register("version", "mod.version")
             register("minecraft", "mod.mc_compat")
             register("loader_version", "deps.fabric_loader")
-            register("uilib", "deps.uilib_version")
+            register("enhanced_ui", "deps.enhanced_ui")
         }
 
         filesMatching("fabric.mod.json") { expand(props) }
@@ -203,7 +209,6 @@ if (sc.current.version in compatibleVersions) {
                 accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
                 requires { slug = "P7dR8mSH" } // Fabric API
-                requires { slug = "AOEDs9Al" } // UI Lib
                 optional { slug = "mOgUt4GM" } // ModMenu
                 embeds   { slug = "codAaoxh" } // MidnightLib
             }
@@ -217,7 +222,6 @@ if (sc.current.version in compatibleVersions) {
                 minecraftVersions.addAll(compatibleVersions)
                 client.set(true)
                 requires { slug = "fabric-api" } // Fabric API
-                requires { slug = "ui" } // UI Lib
                 optional { slug = "modmenu" } // ModMenu
                 embeds   { slug = "midnightlib" } // MidnightLib
             }

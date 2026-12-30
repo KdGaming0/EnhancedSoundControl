@@ -1,3 +1,17 @@
+## Update 1.1.0
+
+### New Features
+- **New look for the sound menu:** the menu has been redesigned to be cleaner and easier to read. Your sounds are still on the left and the selected sound on the right, and everything you could do before is still there.
+- **Undo and redo:** changed something by mistake? Undo it with the new buttons at the top of the menu, or with **Ctrl + Z** and **Ctrl + Y**. This covers volume, frequency, reset and island changes, up to 100 steps back, until you close the menu.
+- **Themes:** pick between **Transparent** (the default), **Dark** and **Light** with the theme button at the top of the menu, or with the new **Menu theme** setting.
+
+### Improvements
+- **UI Lib is no longer needed.** Everything the menu uses is now included in the mod, so you can remove UI Lib if none of your other mods need it.
+- Resetting a sound from the Edited list no longer asks first when it has island settings, since you can now undo it. **Reset all** still asks.
+
+### Bug Fixes
+- A setting with an unknown value in the config file now goes back to its default instead of causing problems.
+
 ## Update 1.0.0
 
 ### New Features

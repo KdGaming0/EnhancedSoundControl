@@ -38,8 +38,10 @@ Press <kbd>Left Alt</kbd> + <kbd>S</kbd> or type `/soundcontrol` to open the men
 - **Search** by name ("Creeper hisses") or by id (`entity.creeper.primed`).
 - **Sort** by last played, most played, nearest, edited first, or name.
 - **Categories:** Filter by Minecraft's sound categories (Music, Weather, Hostile, Blocks, and so on), plus **SkyBlock Music** on Hypixel SkyBlock. You can pick more than one.
+- **Undo and redo:** Take back a change with the buttons at the top of the menu, or with <kbd>Ctrl</kbd> + <kbd>Z</kbd> and <kbd>Ctrl</kbd> + <kbd>Y</kbd>. Works until you close the menu.
+- **Themes:** Switch between Transparent, Dark, and Light with the theme button at the top of the menu.
 
-Each row shows the sound's name, category, and id, plus badges like **[Vol 50%]** or **[Muted]** for sounds you've changed.
+Each row shows the sound's name, category, and id, plus what you've changed, like **Vol 50%** or **Muted**.
 
 In the panel on the right you can **Copy id**, press **Test** to hear the sound at the volume you set, and change its **Volume** and **Frequency**.
 
@@ -61,7 +63,7 @@ Frequency also works on continuous sounds, like a riding minecart. With **New Fr
 
 <img src="https://raw.githubusercontent.com/KdGaming0/EnhancedSoundControl/main/docs/images/where-a-sound-came-from.webp" alt="Sound rows in the Recent list, with Cow moos selected showing ×38 · just now · 9 blocks NE · near Cow" width="450" align="right" style="float: right; margin-left: 16px">
 
-Every sound you've heard shows how many times it played, how long ago, how far away and in which direction, and what it was near: a mob, a block, or you and the item you were holding. For example: `×12 · 3s ago · 4 blocks NE · near Cow`.
+Every sound you've heard shows how many times it played, how long ago, how far away and in which direction, and what it was near: a mob, a block, or you and the item you were holding. For example: `×12 · 3s ago` and `4 blocks NE · near Cow`.
 
 <br clear="right">
 
@@ -77,7 +79,7 @@ Select a sound you've heard and press **Show in world**. The menu closes, and fo
 
 <img src="https://raw.githubusercontent.com/KdGaming0/EnhancedSoundControl/main/docs/images/silent-mode.webp" alt="The sound menu in Silent mode, with a red note in the header and the Edited list showing the few sounds turned back up" width="450" align="right" style="float: right; margin-left: 16px">
 
-Turn the mod around: in Silent mode **every sound is muted**, and you raise the volume of only the sounds you want to hear. Switch between **Normal** and **Silent** with the switch in the menu's header.
+Turn the mod around: in Silent mode **every sound is muted**, and you raise the volume of only the sounds you want to hear. Switch between **Normal** and **Silent** with the switch at the top of the menu.
 
 Each mode keeps its own list. Switching between them never changes your edits in the other mode.
 
@@ -89,9 +91,9 @@ Each mode keeps its own list. Switching between them never changes your edits in
 
 On Hypixel SkyBlock, a sound can have different settings on each island. For example, you could mute block-breaking sounds in the Garden but keep them normal everywhere else.
 
-- Use the **Editing:** dropdown in the sound's panel to pick **Everywhere** or one or more islands using checkboxes. The panel shows whether the selected islands use their own values, the Everywhere values, or mixed values.
+- Use the **Editing** dropdown in the sound's panel to pick **Everywhere** or one or more islands using checkboxes. The panel shows whether the selected islands use their own values, the Everywhere values, or different values from each other.
 - The dropdown lists all known SkyBlock islands, plus any other islands you've visited or set values for.
-- Each island with its own values is listed in the panel with a **Remove** button.
+- Each island with its own values is listed under **Island overrides**, with a trash button that removes them.
 
 While you're on an island, its settings apply. Everywhere else, including off SkyBlock, the Everywhere settings apply. This works in Silent mode too, so a sound can be let through on one island and stay muted on the rest.
 
@@ -101,7 +103,7 @@ Island settings are **Fabric only** and not available in NeoForge.
 
 ## Settings
 
-Open the settings with the **Settings** button in the menu, `/soundcontrol config`, Mod Menu (Fabric), or the mod list (NeoForge).
+Open the settings with the gear button at the top of the menu, `/soundcontrol config`, Mod Menu (Fabric), or the mod list (NeoForge).
 
 | Setting                                | What it does                                                                                                    |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -110,6 +112,7 @@ Open the settings with the **Settings** button in the menu, `/soundcontrol confi
 | Vanilla sliders affecting edited sounds | Which vanilla volume sliders still affect sounds you set a volume for: Master + category, Master only, or none. |
 | New Frequency chance on restart        | Continuous sounds get a new Frequency chance each time they start up again.                                     |
 | Hide subtitles of muted sounds         | Hides subtitles for muted sounds and plays skipped by Frequency. Off by default.                                |
+| Menu theme                             | Look of the sound menu: Transparent (default), Dark, or Light.                                                  |
 | Sound menu modifier key                | The key you hold with <kbd>S</kbd> to open the menu: Alt, Shift, Control, or none.                              |
 | Hide "minecraft:" in sound ids         | Shows `entity.cow.ambient` instead of `minecraft:entity.cow.ambient`. Copy id still copies the full id.        |
 | Recent list size                       | How many different sounds the Recent list keeps (10–50, default 20).                                            |
@@ -129,11 +132,11 @@ Change <kbd>S</kbd> in **Options → Controls → Key Binds**, and <kbd>Left Alt
 
 Client-side only. Putting it on a server does nothing.
 
-**Fabric:** You need [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api), and [UI Lib](https://modrinth.com/mod/ui-lib). [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
+**Fabric:** You need the [Fabric Loader](https://fabricmc.net/use/installer/), [Fabric API](https://modrinth.com/mod/fabric-api) and optionally [Mod Menu](https://modrinth.com/mod/modmenu).
 
-**NeoForge:** You need [NeoForge](https://neoforged.net/) and [UI Lib](https://modrinth.com/mod/ui-lib).
+**NeoForge:** You need [NeoForge](https://neoforged.net/).
 
-Drop those and the [latest Enhanced Sound Control](https://modrinth.com/mod/enhanced-sound-control/versions) in your `mods` folder, and you are ready to play. MidnightLib (and HM API on Fabric) are included in the mod, so you don't need to download them.
+Drop those and the [latest Enhanced Sound Control](https://modrinth.com/mod/enhanced-sound-control/versions) in your `mods` folder, and you are ready to play. Enhanced UI and MidnightLib (and HM API on Fabric) are included in the mod, so you don't need to download them. UI Lib is no longer needed since 1.1.0.
 
 As of writing this, Enhanced Sound Control supports Minecraft 26.1, 26.2, 26.3, and 26.4 for Fabric and NeoForge. All supported versions are on the [versions page](https://modrinth.com/mod/enhanced-sound-control/versions).
 
@@ -158,7 +161,7 @@ Press <kbd>Left Alt</kbd> + <kbd>S</kbd> in a world, or type `/soundcontrol`.
 Nope. Your sound settings carry over, and a copy of the old file is kept next to the new one. 1.0.0 is a full rewrite, so the menu looks different. The main changes are:
 
 - The menu opens with <kbd>Left Alt</kbd> + <kbd>S</kbd> instead of <kbd>N</kbd>.
-- The separate island editor is gone. Pick one or more islands under **Editing:** in the sound's panel instead.
+- The separate island editor is gone. Pick one or more islands under **Editing** in the sound's panel instead.
 - The **Copy to...** button for islands, the **Allowed** tab, the **Allow** / **Mute** buttons, the **Pause** button, and the **Live-update recent list** setting were removed. The new menu covers what they were for.
 
 ## Support & Community
@@ -183,7 +186,7 @@ Enhanced Sound Control is partnered with **Bisect Hosting**. They're great for m
 
 **Libraries**
 
-- [UI Lib](https://modrinth.com/mod/ui-lib) by daqem: the menu framework.
+- [Enhanced UI](https://github.com/KdGaming0/Enhanced-UI): the menu library of the Enhanced mods.
 - [MidnightLib](https://modrinth.com/mod/midnightlib) by MidnightDust: the settings menu.
 - [HM API](https://github.com/AzureAaron/hm-api) by AzureAaron: Hypixel Mod API client, used to detect SkyBlock islands.
 

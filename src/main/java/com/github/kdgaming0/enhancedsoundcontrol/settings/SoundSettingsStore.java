@@ -161,6 +161,14 @@ public final class SoundSettingsStore {
         update(SoundSettingsStore::resetEverything);
     }
 
+    /**
+     * Goes back to an earlier {@link #snapshot}, for undo and redo.
+     */
+    public void restore(SoundSettings snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        update(ignored -> snapshot);
+    }
+
     // Lifecycle
 
     public void load() {

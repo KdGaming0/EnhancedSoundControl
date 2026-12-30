@@ -4,7 +4,8 @@ plugins {
 }
 
 // Projects are `<minecraft>-<loader>`; read the `["<minecraft>"]` section of stonecutter.properties.toml
-sc.properties.tags(listOf(sc.current.project.substringBeforeLast('-')))
+val minecraftSection: String = sc.current.project.substringBeforeLast('-')
+sc.properties.tags(listOf(minecraftSection))
 
 // DO NOT set group = ...!
 version = "${property("mod.version")}+${sc.current.version}-neoforge"
@@ -28,14 +29,12 @@ repositories {
         url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1")
     }
 
+    // Enhanced UI is only published there
     exclusiveContent {
         forRepository {
-            maven {
-                name = "DAQEM Studios Maven"
-                url = uri("https://maven.daqem.com/releases")
-            }
+            maven("https://maven.kdhub.dev/releases") { name = "KdHub" }
         }
-        filter { includeGroup("com.daqem.uilib") }
+        filter { includeGroup("com.github.kdgaming0") }
     }
 }
 
@@ -58,9 +57,12 @@ neoForge {
 }
 
 dependencies {
-    implementation("com.daqem.uilib:uilib-neoforge:${property("deps.uilib_version")}")
+    // Both embedded, like `include` on Fabric
+    val enhancedUi = "com.github.kdgaming0:enhanced-ui-neoforge:" +
+            "${property("deps.enhanced_ui")}+$minecraftSection"
+    implementation(enhancedUi)
+    jarJar(enhancedUi)
 
-    // Embedded, like `include` on Fabric
     implementation("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-neoforge")
     jarJar("maven.modrinth:midnightlib:${property("deps.midnightlib_version")}-neoforge")
 
@@ -96,7 +98,7 @@ tasks {
             register("version", "mod.version")
             register("minecraft", "mod.mc_range")
             register("neoforge", "deps.neoforge")
-            register("uilib", "deps.uilib_version")
+            register("enhanced_ui", "deps.enhanced_ui")
         }
 
         filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
@@ -144,7 +146,6 @@ if (sc.current.version in compatibleVersions) {
                 projectId.set(modrinthId)
                 accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
-                requires { slug = "AOEDs9Al" } // UI Lib
                 embeds   { slug = "codAaoxh" } // MidnightLib
             }
         }
@@ -156,7 +157,6 @@ if (sc.current.version in compatibleVersions) {
                 accessToken.set(providers.environmentVariable("CURSEFORGE_TOKEN"))
                 minecraftVersions.addAll(compatibleVersions)
                 client.set(true)
-                requires { slug = "ui" } // UI Lib
                 embeds   { slug = "midnightlib" } // MidnightLib
             }
         }

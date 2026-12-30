@@ -4,23 +4,19 @@ import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundEntry;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundMode;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundScope;
 import com.github.kdgaming0.enhancedsoundcontrol.settings.SoundTweak;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.StringJoiner;
 
 /**
- * The badges on an edited row, e.g. [Vol 50%] [Freq 10%] [2 islands], or [Muted] for 0% volume; the values
- * are what plays on the current island.
+ * What a row says about an edited sound, e.g. "Vol 50% · 2 islands", or "Muted" for 0% volume. The values are
+ * what plays on the current island.
  */
-public final class SoundSummary {
+final class SoundSummary {
 
-    /**
-     * One badge; {@code muted} draws it as a warning.
-     */
-    public record Badge(String text, boolean muted) {
-    }
+    private static final String SEPARATOR = " · ";
 
     private SoundSummary() {
     }
@@ -29,41 +25,34 @@ public final class SoundSummary {
      * Empty when the sound has no settings in the mode.
      *
      * @param island the island the player is on, or null off SkyBlock. Its override, when the sound has one,
-     *               is what plays here, so the Vol/Freq/Muted badges show it instead of the Everywhere value.
-     *               Off SkyBlock island values don't apply, so the island count is left out (the detail panel
-     *               mentions them instead)
+     *               is what plays here, so its values are shown instead of the Everywhere ones. Off SkyBlock
+     *               island values don't apply, so the island count is left out (the detail cards mention them)
      */
-    public static List<Badge> of(@Nullable SoundEntry entry, SoundMode mode, @Nullable SoundScope island) {
-        if (entry == null || entry.isEmpty()) {
-            return List.of();
-        }
-        List<Badge> badges = new ArrayList<>(3);
+    static Component of(SoundEntry entry, SoundMode mode, @Nullable SoundScope island) {
+        StringJoiner parts = new StringJoiner(SEPARATOR);
         SoundTweak here = island != null ? entry.islands().get(island.island()) : null;
         SoundTweak shown = here != null ? here : entry.everywhere();
         if (shown != null) {
             SoundTweak baseline = mode.baseline();
             if (shown.volume() == 0) {
-                badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.muted"), true));
+                parts.add(text("muted"));
             } else {
                 if (shown.volume() != baseline.volume()) {
-                    badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.volume", shown.volume()), false));
+                    parts.add(text("volume", shown.volume()));
                 }
                 if (shown.frequency() != baseline.frequency()) {
-                    badges.add(new Badge(text("enhancedsoundcontrol.menu.summary.frequency", shown.frequency()),
-                            false));
+                    parts.add(text("frequency", shown.frequency()));
                 }
             }
         }
         int islands = entry.islands().size();
         if (island != null && islands > 0) {
-            badges.add(new Badge(text(islands == 1
-                    ? "enhancedsoundcontrol.menu.summary.island"
-                    : "enhancedsoundcontrol.menu.summary.islands", islands), false));
+            parts.add(text(islands == 1 ? "island" : "islands", islands));
         }
-        return List.copyOf(badges);
+        return parts.length() == 0 ? CommonComponents.EMPTY : Component.literal(parts.toString());
     }
 
     private static String text(String key, Object... args) {
-        return Component.translatable(key, args).getString();
+        return SoundMenuScreen.text("summary." + key, args).getString();
     }
 }

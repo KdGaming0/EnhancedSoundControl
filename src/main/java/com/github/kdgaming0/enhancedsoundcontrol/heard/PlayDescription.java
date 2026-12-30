@@ -22,7 +22,7 @@ public final class PlayDescription {
     private static final long MINUTE = 60 * SECOND;
     private static final long HOUR = 60 * MINUTE;
     /**
-     * A play this recent reads "just now" and gets the list's just-played dot.
+     * A play this recent reads "just now".
      */
     public static final long JUST_NOW_MS = 2 * SECOND;
 
@@ -30,28 +30,10 @@ public final class PlayDescription {
     }
 
     /**
-     * "×12 · 3s ago · 4 blocks NE · near Cow": how often, how long ago, and where it last played.
-     */
-    public static String summarize(HeardSound heard, @Nullable Player player, long now) {
-        return join(when(heard, now), describe(heard.last(), player));
-    }
-
-    /**
      * "×12 · 3s ago": how often and how long ago.
      */
     public static String when(HeardSound heard, long now) {
         return text("enhancedsoundcontrol.heard.count", heard.count()) + SEPARATOR + ago(now - heard.last().time());
-    }
-
-    /**
-     * Joins two descriptions with the separator, skipping an empty one.
-     */
-    public static String join(String first, String second) {
-        return first.isEmpty() ? second : second.isEmpty() ? first : first + SEPARATOR + second;
-    }
-
-    public static boolean isJustNow(HeardSound heard, long now) {
-        return now - heard.last().time() < JUST_NOW_MS;
     }
 
     private static String ago(long millis) {
